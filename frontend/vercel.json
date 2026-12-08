@@ -48,6 +48,5 @@
         }
       ]
     }
-  ],
-  "$comment": "Replace YOUR-API with your Render service host. The /api rewrite keeps the sign-in cookie first-party."
+  ]
 }
