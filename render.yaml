@@ -1,0 +1,52 @@
+# Render Blueprint for the OfficeFlow API. In Render: New → Blueprint → pick this repo.
+# Secrets are marked sync:false — Render asks for them once and never stores them in git.
+services:
+  - type: web
+    name: officeflow-api
+    runtime: node
+    plan: free            # sleeps when idle; upgrade to "starter" for always-on reminders
+    region: singapore     # closest Render region to India
+    rootDir: backend
+    buildCommand: npm ci && npm run build
+    startCommand: npm run migrate:prod && npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL          # Supabase → Connect → Session pooler
+        sync: false
+      - key: TRUST_PROXY           # 2 = Render behind the frontend's /api proxy (recommended setup)
+        value: "2"
+      - key: DATABASE_SSL
+        value: "true"
+      - key: JWT_ACCESS_SECRET     # leave blank in the form: Render generates a strong value
+        generateValue: true
+      - key: CORS_ORIGINS          # your frontend URL, e.g. https://officeflow.netlify.app
+        sync: false
+      - key: APP_URL               # same frontend URL (used in email links)
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_STORAGE_BUCKET
+        value: task-attachments
+      - key: EMAIL_PROVIDER
+        value: smtp
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: "465"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: WHATSAPP_ACCESS_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false

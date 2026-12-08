@@ -1,0 +1,66 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 222 47% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    --primary: 243 75% 59%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 40% 96%;
+    --secondary-foreground: 222 47% 11%;
+    --muted: 210 40% 96%;
+    --muted-foreground: 215 19% 40%;
+    --accent: 226 100% 97%;
+    --accent-foreground: 243 75% 45%;
+    --border: 214 32% 91%;
+    --input: 214 32% 91%;
+    --ring: 243 75% 59%;
+    --success: 142 71% 36%;
+    --warning: 38 92% 45%;
+    --danger: 0 72% 51%;
+    /* Text-strength variants (≥ 4.5:1 on white and on their own 10% tints) */
+    --success-ink: 142 76% 26%;
+    --warning-ink: 32 95% 30%;
+    --danger-ink: 0 74% 40%;
+    --radius: 0.625rem;
+    /* Chart roles (validated categorical palette; see docs/architecture.md) */
+    --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+    --chart-grid: #e7e7e7; --chart-ink-2: #666666; --chart-surface: hsl(var(--card));
+  }
+  .dark {
+    --background: 222 47% 7%;
+    --foreground: 210 40% 96%;
+    --card: 222 40% 10%;
+    --card-foreground: 210 40% 96%;
+    --primary: 239 66% 60%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 217 33% 17%;
+    --secondary-foreground: 210 40% 96%;
+    --muted: 217 33% 15%;
+    --muted-foreground: 215 20% 65%;
+    --accent: 238 40% 20%;
+    --accent-foreground: 226 100% 90%;
+    --border: 217 33% 18%;
+    --input: 217 33% 20%;
+    --ring: 239 66% 60%;
+    --success: 142 69% 45%;
+    --warning: 38 92% 55%;
+    --danger: 0 84% 62%;
+    --success-ink: 142 69% 58%;
+    --warning-ink: 43 96% 60%;
+    --danger-ink: 0 90% 72%;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+    --chart-grid: #303030; --chart-ink-2: #9c9c9c;
+  }
+  * { @apply border-border; }
+  body { @apply bg-background text-foreground antialiased; font-feature-settings: 'cv11', 'ss01'; }
+}
+
+/* Dark mode: primary-coloured TEXT (links) needs a lighter step than primary fills to stay ≥ 4.5:1. */
+@layer utilities {
+  .dark .text-primary { color: hsl(235 92% 80%); }
+}

@@ -1,0 +1,7 @@
+# Netlify (free tier allows commercial use). Base directory: frontend
+[build]
+  command = "npm run build"
+  publish = "dist"
+[build.environment]
+  NODE_VERSION = "22"
+# SPA routing and security headers come from public/_redirects and public/_headers (also used by Cloudflare Pages).
