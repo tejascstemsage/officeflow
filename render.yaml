@@ -7,7 +7,7 @@ services:
     plan: free            # sleeps when idle; upgrade to "starter" for always-on reminders
     region: singapore     # closest Render region to India
     rootDir: backend
-    buildCommand: npm ci && npm run build
+    buildCommand: npm ci --include=dev && npm run build   # NODE_ENV=production would otherwise skip the TypeScript build tools
     startCommand: npm run migrate:prod && npm start
     healthCheckPath: /health
     autoDeploy: true
