@@ -6,6 +6,9 @@ import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
 import { pinoHttp } from 'pino-http';
 import { corsOrigins, env, features } from './config/env.js';
+
+/** Origins of the Android (https://localhost) and iPhone (capacitor://localhost) apps. */
+const NATIVE_ORIGINS = ['https://localhost', 'capacitor://localhost'];
 import { pool } from './db/pool.js';
 import { errorHandler, notFoundHandler } from './middleware/error.js';
 import { logger } from './utils/logger.js';
@@ -22,18 +25,21 @@ import { analyticsRouter } from './modules/analytics/analytics.routes.js';
 import { calendarRouter } from './modules/analytics/calendar.routes.js';
 import { searchRouter } from './modules/analytics/search.routes.js';
 import { auditRouter } from './modules/audit/audit.routes.js';
+import { broadcastChanges, eventsRouter } from './services/realtime.js';
 
 export function createApp() {
   const app = express();
   app.set('trust proxy', env.TRUST_PROXY); // Render's load balancer (+ the frontend's /api proxy, if used)
   app.disable('x-powered-by');
   app.use(helmet());
-  app.use(compression()); // gzip JSON/CSV responses — much smaller payloads on slow connections
+  // gzip JSON/CSV responses — much smaller payloads on slow connections. The live-updates stream must not be buffered.
+  app.use(compression({ filter: (req, res) => !req.path.endsWith('/events') && compression.filter(req, res) }));
   app.use(
     cors({
-      origin: (origin, cb) => cb(null, !origin || corsOrigins.includes(origin)),
+      origin: (origin, cb) => cb(null, !origin || corsOrigins.includes(origin) || NATIVE_ORIGINS.includes(origin)),
       credentials: true,
-      allowedHeaders: ['Content-Type', 'Authorization', 'X-OfficeFlow'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-OfficeFlow', 'X-OfficeFlow-Native', 'X-Refresh-Token'],
+      exposedHeaders: ['X-Refresh-Token', 'Content-Disposition'],
     }),
   );
   app.use(express.json({ limit: '1mb' }));
@@ -53,6 +59,8 @@ export function createApp() {
   });
 
   const api = express.Router();
+  api.use(broadcastChanges);
+  api.use('/events', eventsRouter);
   api.use('/auth', authRouter);
   api.use('/me', meRouter);
   api.use('/users', usersRouter);

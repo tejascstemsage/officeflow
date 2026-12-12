@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OfficeFlow — offline</title>
+<style>
+  :root { color-scheme: light dark; --bg:#ffffff; --fg:#0f172a; --muted:#475569; --primary:#4f46e5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0b1020; --fg:#e2e8f0; --muted:#94a3b8; --primary:#6366f1; } }
+  html,body { height:100%; margin:0; background:var(--bg); color:var(--fg); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  main { min-height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:24px; text-align:center;
+         padding-top:max(24px, env(safe-area-inset-top)); padding-bottom:max(24px, env(safe-area-inset-bottom)); box-sizing:border-box; }
+  .logo { width:64px; height:64px; border-radius:16px; background:var(--primary); display:grid; place-items:center; }
+  h1 { font-size:20px; margin:8px 0 0; }
+  p { margin:0; color:var(--muted); max-width:320px; line-height:1.5; }
+  button { margin-top:8px; border:0; border-radius:10px; background:var(--primary); color:#fff; font-size:16px; font-weight:600; padding:12px 28px; }
+  button:active { opacity:.85; }
+</style>
+</head>
+<body>
+<main>
+  <div class="logo" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M5 7h14M5 12h10M5 17h6"/></svg></div>
+  <h1>You're offline</h1>
+  <p>OfficeFlow needs an internet connection. Check your Wi-Fi or mobile data, then try again.</p>
+  <button id="retry">Try again</button>
+</main>
+<script>
+  var url = 'https://officeflow-jade.vercel.app/';
+  document.getElementById('retry').onclick = function () { location.href = url; };
+  window.addEventListener('online', function () { location.href = url; });
+  try { window.Capacitor && window.Capacitor.Plugins.SplashScreen && window.Capacitor.Plugins.SplashScreen.hide(); } catch (e) {}
+</script>
+</body>
+</html>

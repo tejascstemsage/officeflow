@@ -1,3 +1,4 @@
+import { publish } from '../../services/realtime.js';
 /**
  * Central notification service (spec §16).
  * 1. The in-app notification is written in the SAME transaction as the change that caused it.
@@ -34,7 +35,10 @@ interface Recipient {
 export class Notifier {
   private queued = 0;
 
+  private recipients = new Set<string>();
+
   async add(db: Db, n: Note): Promise<string | undefined> {
+    this.recipients.add(n.userId);
     const { rows: r } = await db.query<Recipient>(
       `select u.email, u.status, np.in_app, np.email as pref_email, np.whatsapp as pref_whatsapp,
               p.whatsapp_number, p.whatsapp_opt_in, os.email_enabled as org_email, os.whatsapp_enabled as org_whatsapp
@@ -91,5 +95,8 @@ export class Notifier {
   flush() {
     if (this.queued) kickOutbox();
     this.queued = 0;
+    // New in-app notifications: refresh the bell on the recipients' open screens right away.
+    if (this.recipients.size) publish({ userIds: [...this.recipients], topic: 'notifications' });
+    this.recipients.clear();
   }
 }

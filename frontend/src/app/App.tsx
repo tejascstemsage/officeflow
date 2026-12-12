@@ -4,6 +4,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister';
 import { clearPersistedData } from '@/features/auth/AuthProvider';
+import { useRealtime } from '@/lib/realtime';
 import { Toaster, toast } from 'sonner';
 import { ThemeProvider } from '@/hooks/useTheme';
 import { Skeleton } from '@/components/ui/feedback';
@@ -71,6 +72,7 @@ const PageFallback = () => (
 
 function Shell() {
   const { user, logout } = useAuth();
+  useRealtime(!!user);
   return <AppShell role={user!.role} userName={user!.full_name ?? user!.email} orgName={user!.organization_name} bell={<NotificationBell />} search={<GlobalSearch />} onLogout={() => logout().then(() => toast.success('Signed out'))} />;
 }
 

@@ -1,3 +1,4 @@
+import { isNativeApp, saveFileNative } from './native';
 const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:4000/api/v1';
 
 export class ApiError extends Error {
@@ -11,6 +12,8 @@ let onSessionExpired: (() => void) | null = null;
 let refreshing: Promise<string | null> | null = null;
 
 export const setAccessToken = (t: string | null) => { accessToken = t; };
+export const getAccessToken = () => accessToken;
+export const API_BASE = BASE;
 export const setSessionExpiredHandler = (fn: () => void) => { onSessionExpired = fn; };
 
 async function raw(path: string, init: RequestInit = {}) {
@@ -92,7 +95,9 @@ export async function download(path: string, fallbackName: string) {
     throw new ApiError(res.status, body?.error?.code ?? 'ERROR', body?.error?.message ?? 'Download failed');
   }
   const name = res.headers.get('content-disposition')?.match(/filename="([^"]+)"/)?.[1] ?? fallbackName;
-  const url = URL.createObjectURL(await res.blob());
+  const blob = await res.blob();
+  if (isNativeApp()) return saveFileNative(blob, name); // phones: save + share sheet (blob links don't download in apps)
+  const url = URL.createObjectURL(blob);
   const a = Object.assign(document.createElement('a'), { href: url, download: name });
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);

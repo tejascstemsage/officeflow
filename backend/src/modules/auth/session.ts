@@ -8,6 +8,12 @@ import { signAccessToken } from './jwt.js';
 export const REFRESH_COOKIE = 'of_rt';
 const cookiePath = '/api/v1/auth';
 
+export const NATIVE_REFRESH_HEADER = 'X-Refresh-Token';
+export const isNativeClient = (req: Request) => req.get('X-OfficeFlow-Native') === '1';
+/** Refresh token from the cookie (web) or, for the mobile apps, from the request header. */
+export const readRefreshToken = (req: Request): string | undefined =>
+  (req.cookies?.[REFRESH_COOKIE] as string | undefined) ?? (isNativeClient(req) ? req.get(NATIVE_REFRESH_HEADER) || undefined : undefined);
+
 export interface SessionUser {
   id: string;
   organization_id: string;
@@ -23,6 +29,9 @@ export async function startSession(db: Db, u: SessionUser, req: Request, res: Re
      values ($1, $2, $3, now() + make_interval(days => $4), $5, $6)`,
     [u.id, sha256(refresh), familyId, env.REFRESH_TOKEN_TTL_DAYS, req.get('user-agent')?.slice(0, 300) ?? null, req.ip ?? null],
   );
+  // The mobile apps can't rely on cross-site cookies inside their WebView, so they receive the refresh
+  // token in a response header and keep it in the app's private storage instead.
+  if (isNativeClient(req)) res.setHeader(NATIVE_REFRESH_HEADER, refresh);
   const prod = env.NODE_ENV === 'production';
   res.cookie(REFRESH_COOKIE, refresh, {
     httpOnly: true,

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">OfficeFlow</string>
+    <string name="title_activity_main">OfficeFlow</string>
+    <string name="package_name">cc.stemsage.officeflow</string>
+    <string name="custom_url_scheme">cc.stemsage.officeflow</string>
+</resources>

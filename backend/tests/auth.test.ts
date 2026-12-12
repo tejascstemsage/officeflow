@@ -34,6 +34,23 @@ d('auth (integration, real Postgres)', async () => {
     expect(res.headers['set-cookie']![0]).toMatch(/HttpOnly/);
   });
 
+  it('mobile apps get the refresh token in a header and can refresh / sign out without cookies', async () => {
+    const res = await request(app).post('/api/v1/auth/login').set('X-OfficeFlow-Native', '1').send({ email: 'admin@test.dev', password: PASSWORD });
+    expect(res.status).toBe(200);
+    const rt = res.headers['x-refresh-token'] as string;
+    expect(rt).toBeTruthy();
+    expect((await login('admin@test.dev')).headers['x-refresh-token']).toBeUndefined(); // the website never sees it
+    const ref = await request(app).post('/api/v1/auth/refresh').set({ 'X-OfficeFlow': '1', 'X-OfficeFlow-Native': '1', 'X-Refresh-Token': rt });
+    expect(ref.status).toBe(200);
+    const rt2 = ref.headers['x-refresh-token'] as string;
+    expect(rt2).toBeTruthy();
+    expect(rt2).not.toBe(rt);
+    // Without the native header the token in a header is ignored.
+    expect((await request(app).post('/api/v1/auth/refresh').set({ 'X-OfficeFlow': '1', 'X-Refresh-Token': rt2 })).status).toBe(401);
+    expect((await request(app).post('/api/v1/auth/logout').set({ 'X-OfficeFlow': '1', 'X-OfficeFlow-Native': '1', 'X-Refresh-Token': rt2 })).status).toBe(204);
+    expect((await request(app).post('/api/v1/auth/refresh').set({ 'X-OfficeFlow': '1', 'X-OfficeFlow-Native': '1', 'X-Refresh-Token': rt2 })).status).toBe(401);
+  });
+
   it('rejects a wrong password with a generic message', async () => {
     const res = await login('admin@test.dev', 'nope');
     expect(res.status).toBe(401);

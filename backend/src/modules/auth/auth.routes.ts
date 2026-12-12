@@ -11,7 +11,7 @@ import { sha256 } from '../../utils/crypto.js';
 import { badRequest, HttpError, unauthorized } from '../../utils/http.js';
 import { findValidActionToken, issueActionToken } from './actionTokens.js';
 import { burnTime, hashPassword, passwordSchema, verifyPassword } from './password.js';
-import { clearRefreshCookie, REFRESH_COOKIE, startSession } from './session.js';
+import { clearRefreshCookie, readRefreshToken, startSession } from './session.js';
 
 export const authRouter = Router();
 
@@ -70,7 +70,7 @@ authRouter.post(
   '/refresh',
   requireCsrfHeader,
   ah(async (req, res) => {
-    const raw: string | undefined = req.cookies?.[REFRESH_COOKIE];
+    const raw = readRefreshToken(req);
     if (!raw) throw unauthorized('No session');
     const result = await withTransaction(async (c) => {
       const { rows } = await c.query(
@@ -110,7 +110,7 @@ authRouter.post(
   '/logout',
   requireCsrfHeader,
   ah(async (req, res) => {
-    const raw: string | undefined = req.cookies?.[REFRESH_COOKIE];
+    const raw = readRefreshToken(req);
     if (raw) await pool.query('update refresh_tokens set revoked_at = now() where token_hash = $1 and revoked_at is null', [sha256(raw)]);
     clearRefreshCookie(res);
     res.status(204).end();
