@@ -69,7 +69,9 @@ d('tasks (integration)', async () => {
     expect((await create('A', [ids.subA1, ids.subA2])).status).toBe(201);
   });
 
-  it('validates dates and Drive links', async () => {
+  it('validates dates (including disallowing backdated tasks) and Drive links', async () => {
+    expect((await create('A', [ids.subA1], { startAt: new Date(Date.now() - 2 * day).toISOString() })).status).toBe(400);
+    expect((await create('A', [ids.subA1], { startAt: new Date(Date.now() - 3 * day).toISOString(), deadlineAt: new Date(Date.now() - 2 * day).toISOString() })).status).toBe(400);
     expect((await create('A', [ids.subA1], { deadlineAt: new Date(Date.now() - 3 * day).toISOString() })).status).toBe(400);
     expect((await create('A', [ids.subA1], { driveLinks: ['https://evil.example/drive.google.com'] })).status).toBe(400);
     expect((await create('A', [ids.subA1], { driveLinks: ['http://drive.google.com/x'] })).status).toBe(400);
@@ -128,8 +130,9 @@ d('tasks (integration)', async () => {
   });
 
   it('overdue is computed, never stored; a late completion is not overdue but is marked late', async () => {
-    const past = { startAt: new Date(Date.now() - 5 * day).toISOString(), deadlineAt: new Date(Date.now() - day).toISOString() };
-    const t = (await create('A', [ids.subA1], past)).body.data;
+    const created = (await create('A', [ids.subA1])).body.data;
+    await pool.query(`update tasks set start_at = $2, deadline_at = $3 where id = $1`, [created.id, new Date(Date.now() - 5 * day), new Date(Date.now() - day)]);
+    const t = (await request(app).get(`/api/v1/tasks/${created.id}`).set(as('A'))).body.data;
     expect(t.is_overdue).toBe(true);
     const mine = await request(app).get('/api/v1/tasks/mine?bucket=overdue').set(as('A1'));
     expect(mine.body.data.map((r: { id: string }) => r.id)).toEqual([t.id]);
@@ -139,6 +142,10 @@ d('tasks (integration)', async () => {
     const after = (await request(app).get(`/api/v1/tasks/${t.id}`).set(as('A'))).body.data;
     expect(after.is_overdue).toBe(false);
     expect(after.assignments[0].completed_late).toBe(true);
+    // Existing tasks with older dates remain editable for details like title without changing dates.
+    expect((await request(app).patch(`/api/v1/tasks/${t.id}`).set(as('A')).send({ title: 'Updated overdue title', startAt: after.start_at, deadlineAt: after.deadline_at })).status).toBe(200);
+    // Moving a date into the past is still rejected.
+    expect((await request(app).patch(`/api/v1/tasks/${t.id}`).set(as('A')).send({ deadlineAt: new Date(Date.now() - 2 * day).toISOString() })).status).toBe(400);
   });
 
   it('reassignment keeps history and moves the work', async () => {

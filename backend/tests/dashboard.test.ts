@@ -18,7 +18,7 @@ d('dashboards & inspection (integration)', async () => {
   const day = 86_400_000;
   const iso = (ms: number) => new Date(Date.now() + ms).toISOString();
   const mk = async (who: string, assignee: string, o: Record<string, unknown>) =>
-    (await request(app).post('/api/v1/tasks').set(as(who)).send({ title: 'Task ' + Math.random(), startAt: iso(-10 * day), deadlineAt: iso(3 * day), assigneeIds: [assignee], ...o })).body.data;
+    (await request(app).post('/api/v1/tasks').set(as(who)).send({ title: 'Task ' + Math.random(), startAt: iso(0), deadlineAt: iso(3 * day), assigneeIds: [assignee], ...o })).body.data;
   const act = (who: string, aid: string, a: string, body = {}) => request(app).post(`/api/v1/assignments/${aid}/${a}`).set(as(who)).send(body);
 
   beforeEach(async () => {
@@ -31,10 +31,12 @@ d('dashboards & inspection (integration)', async () => {
     // t3 admin→B blocked (MEDIUM) · t4 A→A1 completed late (LOW)
     const t1 = await mk('admin', ids.empA, { priority: 'URGENT' });
     await act('A', t1.assignments[0].id, 'complete');
-    await mk('admin', ids.empA, { priority: 'HIGH', deadlineAt: iso(-2 * day) });
+    const t2 = await mk('admin', ids.empA, { priority: 'HIGH' });
+    await pool.query(`update tasks set start_at = $2, deadline_at = $3 where id = $1`, [t2.id, new Date(Date.now() - 10 * day), new Date(Date.now() - 2 * day)]);
     const t3 = await mk('admin', ids.empB, { priority: 'MEDIUM' });
     await act('B', t3.assignments[0].id, 'block', { reason: 'Waiting for parts' });
-    const t4 = await mk('A', ids.subA1, { priority: 'LOW', deadlineAt: iso(-day) });
+    const t4 = await mk('A', ids.subA1, { priority: 'LOW' });
+    await pool.query(`update tasks set start_at = $2, deadline_at = $3 where id = $1`, [t4.id, new Date(Date.now() - 10 * day), new Date(Date.now() - day)]);
     await act('A1', t4.assignments[0].id, 'complete');
   });
   afterAll(async () => { await pool.end(); });

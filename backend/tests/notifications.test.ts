@@ -30,7 +30,7 @@ d('notifications (integration)', async () => {
   const as = (w: string) => ({ Authorization: `Bearer ${tok[w]}` });
   const hour = 3_600_000;
   const assign = (who: string, assignee: string, o: Record<string, unknown> = {}) =>
-    request(app).post('/api/v1/tasks').set(as(who)).send({ title: 'Kit check', startAt: new Date(Date.now() - 48 * hour).toISOString(), deadlineAt: new Date(Date.now() + 72 * hour).toISOString(), assigneeIds: [assignee], ...o });
+    request(app).post('/api/v1/tasks').set(as(who)).send({ title: 'Kit check', startAt: new Date().toISOString(), deadlineAt: new Date(Date.now() + 72 * hour).toISOString(), assigneeIds: [assignee], ...o });
   const deliveries = async (channel = 'EMAIL') =>
     (await pool.query(`select d.* from notification_delivery_logs d where d.channel = $1 order by d.created_at`, [channel])).rows;
 
@@ -128,7 +128,8 @@ d('notifications (integration)', async () => {
 
   it('deadline reminders and overdue alerts are sent once per deadline, and again if the deadline moves', async () => {
     const soon = (await assign('A', ids.subA1, { deadlineAt: new Date(Date.now() + 2 * hour).toISOString() })).body.data;
-    await assign('A', ids.subA1, { title: 'Late one', deadlineAt: new Date(Date.now() - 2 * hour).toISOString() });
+    const late = (await assign('A', ids.subA1, { title: 'Late one' })).body.data;
+    await pool.query(`update tasks set start_at = $2, deadline_at = $3 where id = $1`, [late.id, new Date(Date.now() - 48 * hour), new Date(Date.now() - 2 * hour)]);
     expect(await runReminders()).toEqual({ reminders: 1, overdue: 1 });
     expect(await runReminders()).toEqual({ reminders: 0, overdue: 0 });
     const types = (await pool.query(`select user_id, type from notifications where type in ('DEADLINE_REMINDER','TASK_OVERDUE') order by type`)).rows;
@@ -141,7 +142,8 @@ d('notifications (integration)', async () => {
   });
 
   it('completed tasks get no reminders', async () => {
-    const t = (await assign('A', ids.subA1, { deadlineAt: new Date(Date.now() - hour).toISOString() })).body.data;
+    const t = (await assign('A', ids.subA1)).body.data;
+    await pool.query(`update tasks set start_at = $2, deadline_at = $3 where id = $1`, [t.id, new Date(Date.now() - 48 * hour), new Date(Date.now() - hour)]);
     await request(app).post(`/api/v1/assignments/${t.assignments[0].id}/complete`).set(as('A1'));
     expect(await runReminders()).toEqual({ reminders: 0, overdue: 0 });
   });

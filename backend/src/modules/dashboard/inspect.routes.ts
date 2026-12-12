@@ -41,8 +41,11 @@ inspectRouter.get(
   '/employees/:id',
   ah(async (req, res) => {
     const org = req.user!.organizationId;
-    const e = await employee(org, req.params.id!);
-    const { rows: members } = await pool.query(`select ${userColumns} ${userJoins} where u.manager_id = $1 and u.deleted_at is null order by p.full_name`, [e.id]);
+    // Load the person and their team at the same time (a team query for an unknown id just returns nothing).
+    const [e, { rows: members }] = await Promise.all([
+      employee(org, req.params.id!),
+      pool.query(`select ${userColumns} ${userJoins} where u.manager_id = $1 and u.organization_id = $2 and u.deleted_at is null order by p.full_name`, [uuid.parse(req.params.id), org]),
+    ]);
     const teamScope = add(scope(org), 'au.manager_id = ?', e.id);
     const allScope = add(scope(org), '(a.assignee_id = ? or au.manager_id = ?)', e.id, e.id);
     const [own, team, per, trend, activity] = await Promise.all([

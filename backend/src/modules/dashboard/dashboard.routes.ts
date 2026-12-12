@@ -48,17 +48,16 @@ dashboardRouter.get(
     const s = applyRange(scope(me.organizationId), q);
     if (q.employeeId) add(s, '(a.assignee_id = ? or au.manager_id = ?)', q.employeeId, q.employeeId);
 
-    const { rows: people } = await pool.query(
+    const [{ rows: people }, { rows: employees }] = await Promise.all([pool.query(
       `select count(*) filter (where role = 'EMPLOYEE')::int as employees, count(*) filter (where role = 'SUB_USER')::int as sub_users
          from users where organization_id = $1 and deleted_at is null and status <> 'DEACTIVATED'`,
       [me.organizationId],
-    );
-    const { rows: employees } = await pool.query(
+    ), pool.query(
       `select u.id, p.full_name, p.designation, u.status from users u join employee_profiles p on p.user_id = u.id
         where u.organization_id = $1 and u.role = 'EMPLOYEE' and u.deleted_at is null ${q.employeeId ? 'and u.id = $2' : ''}
         order by p.full_name`,
       q.employeeId ? [me.organizationId, q.employeeId] : [me.organizationId],
-    );
+    )]);
     const ids = employees.map((e) => e.id as string);
     const base = applyRange(scope(me.organizationId), q);
     // The trend has its own month axis, so it ignores the date filter (but keeps the employee filter).
@@ -89,7 +88,17 @@ dashboardRouter.get(
   ah(async (req, res) => {
     const me = req.user!;
     const mine = add(scope(me.organizationId), 'a.assignee_id = ?', me.id);
-    const [my, upcoming, notifications, activity] = await Promise.all([
+    const teamWork = me.role === 'EMPLOYEE' ? (async () => {
+      const { rows: members } = await pool.query(
+        `select u.id, p.full_name, p.designation, u.status from users u join employee_profiles p on p.user_id = u.id
+          where u.manager_id = $1 and u.deleted_at is null order by p.full_name`,
+        [me.id],
+      );
+      const s = add(scope(me.organizationId), 'au.manager_id = ?', me.id);
+      const [totals, per] = await Promise.all([counts(pool, s), perPerson(pool, scope(me.organizationId), members.map((m) => m.id))]);
+      return { size: members.filter((m) => m.status !== 'DEACTIVATED').length, totals, members: members.map((m) => ({ ...m, counts: per[m.id] })) };
+    })() : Promise.resolve(null);
+    const [my, upcoming, notifications, activity, team] = await Promise.all([
       counts(pool, mine),
       pool.query(
         `select t.id, t.task_number, t.title, t.priority, t.deadline_at, t.deadline_time_set, a.status, a.progress,
@@ -104,18 +113,8 @@ dashboardRouter.get(
         `t.organization_id = $1 and (t.created_by = $2 or exists (select 1 from task_assignments v where v.task_id = t.id and v.assignee_id = $2))`,
         [me.organizationId, me.id], 10,
       ),
+      teamWork,
     ]);
-    let team = null;
-    if (me.role === 'EMPLOYEE') {
-      const { rows: members } = await pool.query(
-        `select u.id, p.full_name, p.designation, u.status from users u join employee_profiles p on p.user_id = u.id
-          where u.manager_id = $1 and u.deleted_at is null order by p.full_name`,
-        [me.id],
-      );
-      const s = add(scope(me.organizationId), 'au.manager_id = ?', me.id);
-      const [totals, per] = await Promise.all([counts(pool, s), perPerson(pool, scope(me.organizationId), members.map((m) => m.id))]);
-      team = { size: members.filter((m) => m.status !== 'DEACTIVATED').length, totals, members: members.map((m) => ({ ...m, counts: per[m.id] })) };
-    }
     res.json({ data: { my, team, upcoming: upcoming.rows, notifications: notifications.rows, activity } });
   }),
 );

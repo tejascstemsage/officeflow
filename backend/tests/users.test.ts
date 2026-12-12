@@ -121,12 +121,31 @@ d('people management (integration)', async () => {
     expect((await request(app).post(`/api/v1/users/${ids.subA1}/send-password-reset`).set(as('A'))).body.data.resetUrl).toMatch(/reset-password/);
   });
 
-  it('soft delete keeps history but frees the email and employee ID for reuse', async () => {
+  it('delete removes the person and their data permanently, so the same email and ID can be added again', async () => {
+    const t = (await request(app).post('/api/v1/tasks').set(as('A')).send({ title: 'Kit audit', startAt: new Date().toISOString(), deadlineAt: new Date(Date.now() + 86_400_000).toISOString(), assigneeIds: [ids.subA1] })).body.data;
     expect((await request(app).delete(`/api/v1/users/${ids.subA1}`).set(as('A'))).status).toBe(403);
+    expect((await request(app).delete(`/api/v1/users/${ids.empA}`).set(as('admin'))).status).toBe(409); // still has a team
     expect((await request(app).delete(`/api/v1/users/${ids.subA1}`).set(as('admin'))).status).toBe(204);
-    expect((await pool.query('select deleted_at from users where id = $1', [ids.subA1])).rows[0].deleted_at).not.toBeNull();
+    for (const [sql, n] of [
+      ['select count(*)::int as n from users where id = $1', 0],
+      ['select count(*)::int as n from employee_profiles where user_id = $1', 0],
+      ['select count(*)::int as n from notifications where user_id = $1', 0],
+      ['select count(*)::int as n from task_assignments where assignee_id = $1', 0],
+    ] as const) expect((await pool.query(sql, [ids.subA1])).rows[0].n).toBe(n);
+    expect((await pool.query('select count(*)::int as n from tasks where id = $1', [t.id])).rows[0].n).toBe(0); // its only assignee is gone
+    const log = (await pool.query(`select previous_value from audit_logs where action = 'USER_DELETED'`)).rows[0];
+    expect(log.previous_value.full_name).toBe('a1');
     const again = await request(app).post('/api/v1/users').set(as('A')).send(person({ email: 'a1@test.dev', employeeCode: 'a1' }));
     expect(again.status).toBe(201);
+  });
+
+  it('deleting a leader also removes the tasks they created', async () => {
+    await pool.query(`update users set manager_id = $1 where id = $2`, [ids.empB, ids.subA1]);
+    await pool.query(`delete from users where id = $1`, [ids.invited]);
+    const t = (await request(app).post('/api/v1/tasks').set(as('admin')).send({ title: 'Lead task', startAt: new Date().toISOString(), deadlineAt: new Date(Date.now() + 86_400_000).toISOString(), assigneeIds: [ids.empA, ids.empB] })).body.data;
+    expect((await request(app).delete(`/api/v1/users/${ids.empA}`).set(as('admin'))).status).toBe(204);
+    const left = (await pool.query('select assignee_id from task_assignments where task_id = $1', [t.id])).rows.map((r) => r.assignee_id);
+    expect(left).toEqual([ids.empB]); // shared task survives for the other assignee
   });
 
   it('search finds people by name, ID and designation, and escapes wildcards', async () => {

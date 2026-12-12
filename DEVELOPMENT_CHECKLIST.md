@@ -101,3 +101,9 @@ Legend: ✅ done & verified · 🟡 partial · ⬜ pending
 - Render free tier sleeps: first request after idle takes ~30–60 s; reminders go out when it wakes (uptime ping recommended).
 - WhatsApp needs a Meta Business account and approved templates, and is charged per message.
 - Rankings count tasks, not their size or quality — shown with that caveat everywhere.
+
+## Dec 2026 fixes
+- [x] Theme toggle switches both ways (light ⇄ dark), class applied immediately
+- [x] Faster: parallel DB queries on dashboards, inspection, person and task detail; gzip responses; fewer refetches
+- [x] Deleting a member erases them from the database (migration 0008 `purge_user`); email/ID reusable; earlier soft-deleted members purged
+- [x] No backdated tasks: start/deadline must be today or later (server + forms + calendar)

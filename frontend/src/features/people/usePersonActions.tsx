@@ -32,7 +32,7 @@ export function usePersonActions(scope: 'admin' | 'employee', onDeleted?: () => 
       if (kind === 'deactivate') await m.deactivate.mutateAsync(person.id);
       if (kind === 'activate') await m.activate.mutateAsync(person.id);
       if (kind === 'delete') { await m.remove.mutateAsync(person.id); onDeleted?.(); }
-      toast.success({ deactivate: `${person.full_name} deactivated`, activate: `${person.full_name} reactivated`, delete: `${person.full_name} removed` }[kind]);
+      toast.success({ deactivate: `${person.full_name} deactivated`, activate: `${person.full_name} reactivated`, delete: `${person.full_name} deleted permanently` }[kind]);
       setConfirm(null);
     } catch (e) {
       toast.error(errorMessage(e));
@@ -72,7 +72,7 @@ export function usePersonActions(scope: 'admin' | 'employee', onDeleted?: () => 
           description={{
             deactivate: 'They will be signed out immediately and cannot sign in. Their tasks and history are kept, and you can reactivate them later.',
             activate: 'They will be able to sign in again.',
-            delete: 'They will be removed from all lists and cannot sign in. Their task history and past performance stay in reports. This cannot be undone from the app.',
+            delete: 'This permanently erases them from the database: their profile, sign-in, notifications, the tasks they created and their task assignments and performance history. Their email and employee ID can be used again. This cannot be undone. To keep their history, deactivate them instead.',
           }[c.kind]}
         />
       )}

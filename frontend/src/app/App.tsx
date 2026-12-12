@@ -36,7 +36,7 @@ const AuditLogsPage = lazy(() => import('@/features/audit/AuditLogsPage'));
 const TaskHistoryPage = lazy(() => import('@/features/tasks/pages').then((m) => ({ default: m.TaskHistoryPage })));
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: true } },
+  defaultOptions: { queries: { staleTime: 60_000, retry: 1, refetchOnWindowFocus: false } },
 });
 
 const PageFallback = () => (

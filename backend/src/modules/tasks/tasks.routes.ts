@@ -66,6 +66,31 @@ async function names(db: Db, ids: string[]) {
   return Object.fromEntries(rows.map((r) => [r.user_id, r.full_name as string])) as Record<string, string>;
 }
 
+/** Start of today (00:00) in the organization's configured timezone. */
+async function orgTodayStart(db: Db, orgId: string): Promise<Date> {
+  const { rows } = await db.query<{ today_start: Date }>(
+    `select (date_trunc('day', now() at time zone coalesce(os.timezone, 'Asia/Kolkata'))
+             at time zone coalesce(os.timezone, 'Asia/Kolkata')) as today_start
+       from organizations o
+       left join organization_settings os on os.organization_id = o.id
+      where o.id = $1`,
+    [orgId],
+  );
+  if (rows[0]?.today_start) return new Date(rows[0].today_start);
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+function assertNotBackdated(dates: { startAt?: Date; deadlineAt?: Date }, todayStart: Date) {
+  const fieldErrors: Record<string, string[]> = {};
+  if (dates.startAt && dates.startAt < todayStart) fieldErrors.startAt = ['Start date cannot be before today'];
+  if (dates.deadlineAt && dates.deadlineAt < todayStart) fieldErrors.deadlineAt = ['Deadline cannot be before today'];
+  if (Object.keys(fieldErrors).length) {
+    throw badRequest(fieldErrors.startAt?.[0] ?? fieldErrors.deadlineAt![0]!, { fieldErrors });
+  }
+}
+
 async function getTask(db: Db, me: AuthUser, id: string) {
   const { rows } = await db.query(`select ${taskColumns('t')} from tasks t ${taskJoins('t')} where t.id = $4 and ${visibleTo('t')}`, [...vis(me), id]);
   return rows[0] ?? null;
@@ -99,6 +124,7 @@ tasksRouter.post(
     const input = createTaskSchema.parse(req.body);
     const notifier = new Notifier();
     const taskId = await withTransaction(async (c) => {
+      assertNotBackdated({ startAt: input.startAt, deadlineAt: input.deadlineAt }, await orgTodayStart(c, me.organizationId));
       const assigneeIds = await assertAssignable(c, me, input.assigneeIds);
       const { rows } = await c.query(
         `insert into tasks(organization_id, title, description, instructions, category, task_type, priority, estimated_minutes,
@@ -225,13 +251,16 @@ tasksRouter.get(
   '/:id',
   ah(async (req, res) => {
     const me = req.user!;
-    await visibleTask(pool, me, req.params.id!);
-    const task = await getTask(pool, me, req.params.id!);
-    const [{ rows: attachments }, { rows: activity }] = await Promise.all([
+    const id = req.params.id!;
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw notFound('Task not found');
+    // Access check and every query run together; nothing is returned unless the check passes.
+    const [, task, { rows: attachments }, { rows: activity }] = await Promise.all([
+      visibleTask(pool, me, id),
+      getTask(pool, me, id),
       pool.query(
         `select f.id, f.kind, f.file_name, f.mime_type, f.size_bytes, f.url, f.created_at, p.full_name as uploaded_by_name
            from task_attachments f join employee_profiles p on p.user_id = f.uploaded_by where f.task_id = $1 order by f.created_at`,
-        [task.id],
+        [id],
       ),
       pool.query(
         `select l.id, l.event, l.from_value, l.to_value, l.created_at, l.assignment_id, p.full_name as actor_name,
@@ -241,7 +270,7 @@ tasksRouter.get(
            left join task_assignments a on a.id = l.assignment_id
            left join employee_profiles ap on ap.user_id = a.assignee_id
           where l.task_id = $1 order by l.created_at desc, l.id desc limit 200`,
-        [task.id],
+        [id],
       ),
     ]);
     const mine = (task.assignments as { id: string; assignee_id: string }[]).find((a) => a.assignee_id === me.id);
@@ -269,6 +298,14 @@ tasksRouter.patch(
       const startAt = input.startAt ?? b.start_at;
       const deadlineAt = input.deadlineAt ?? b.deadline_at;
       if (deadlineAt < startAt) throw badRequest('Deadline must be on or after the start');
+      const startChanged = input.startAt !== undefined && input.startAt.getTime() !== new Date(b.start_at).getTime();
+      const deadlineChanged = input.deadlineAt !== undefined && input.deadlineAt.getTime() !== new Date(b.deadline_at).getTime();
+      if (startChanged || deadlineChanged) {
+        assertNotBackdated(
+          { startAt: startChanged ? input.startAt : undefined, deadlineAt: deadlineChanged ? input.deadlineAt : undefined },
+          await orgTodayStart(c, me.organizationId),
+        );
+      }
       const map: Record<string, string> = {
         title: 'title', description: 'description', instructions: 'instructions', category: 'category', taskType: 'task_type',
         priority: 'priority', estimatedMinutes: 'estimated_minutes', startAt: 'start_at', startTimeSet: 'start_time_set',

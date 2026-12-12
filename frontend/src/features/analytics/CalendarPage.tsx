@@ -46,11 +46,12 @@ export default function CalendarPage() {
   const [priority, setPriority] = useState('');
   const { data: people = [] } = useCalendarPeople();
   const navigate = useNavigate();
-  // Assign-from-calendar: the chosen day becomes the deadline; the start is today (or that day, if it's earlier).
+  // Assign-from-calendar: only today or future dates can be assigned; start defaults to today.
   const [assignFor, setAssignFor] = useState<Date | null>(null);
   const canAssign = user?.role === 'SUPER_ADMIN' || user?.role === 'EMPLOYEE';
+  const today = startOfDay(new Date());
   const ymd = (d: Date) => format(d, 'yyyy-MM-dd');
-  const openAssign = (d: Date) => setAssignFor(d);
+  const openAssign = (d: Date) => { if (d >= today) setAssignFor(d); };
 
   const [from, to] = useMemo(() => {
     if (view === 'month') return [startOfWeek(startOfMonth(cursor), WEEK), endOfWeek(endOfMonth(cursor), WEEK)];
@@ -82,7 +83,7 @@ export default function CalendarPage() {
           <p className="text-sm text-muted-foreground">Start dates, deadlines and completions{user?.role === 'SUB_USER' ? ' for your tasks' : ''}. Click any task to open it.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-        {canAssign && <Button onClick={() => openAssign(view === 'month' && !isSameMonth(new Date(), cursor) ? cursor : startOfDay(new Date()))}><Plus /> Assign task</Button>}
+        {canAssign && <Button onClick={() => openAssign(view === 'month' && !isSameMonth(today, cursor) && cursor > today ? cursor : today)}><Plus /> Assign task</Button>}
         <div className="flex rounded-md border p-0.5" role="group" aria-label="Calendar view">
           {(['month', 'week', 'day'] as View[]).map((v) => (
             <button key={v} aria-pressed={view === v} onClick={() => setView(v)} className={cn('rounded px-3 py-1 text-sm font-medium capitalize', view === v ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:text-foreground')}>{v}</button>
@@ -129,7 +130,7 @@ export default function CalendarPage() {
                   <div className="mb-1 flex items-center justify-between">
                     <button onClick={() => { setCursor(d); setView('day'); }} aria-label={`Open ${format(d, 'd MMMM')}`}
                       className={cn('flex size-6 items-center justify-center rounded-full text-xs', isToday(d) ? 'bg-primary font-semibold text-primary-foreground' : !isSameMonth(d, cursor) ? 'text-muted-foreground' : 'hover:bg-muted')}>{format(d, 'd')}</button>
-                    {canAssign && (
+                    {canAssign && d >= today && (
                       <button onClick={() => openAssign(d)} aria-label={`Assign a task due ${format(d, 'd MMMM')}`} title="Assign a task due this day"
                         className="flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-accent-foreground focus-visible:opacity-100 group-hover:opacity-100 max-md:opacity-100">
                         <Plus className="size-3.5" />
@@ -153,7 +154,7 @@ export default function CalendarPage() {
               <Card key={d.toISOString()} className={cn('p-3', isToday(d) && 'border-primary')}>
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <p className={cn('text-sm font-semibold', isToday(d) && 'text-primary')}>{format(d, view === 'week' ? 'EEE d' : 'EEEE, d MMMM')}</p>
-                  {canAssign && <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => openAssign(d)} aria-label={`Assign a task due ${format(d, 'd MMMM')}`}><Plus />{view === 'day' && ' Assign task'}</Button>}
+                  {canAssign && d >= today && <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => openAssign(d)} aria-label={`Assign a task due ${format(d, 'd MMMM')}`}><Plus />{view === 'day' && ' Assign task'}</Button>}
                 </div>
                 {list.length === 0 ? <p className="text-xs text-muted-foreground">Nothing scheduled</p> : view === 'week' ? (
                   <div className="space-y-1">{list.map((it) => <Chip key={`${it.kind}-${it.e.id}`} it={it} />)}</div>
@@ -179,7 +180,7 @@ export default function CalendarPage() {
         <Dialog open onOpenChange={(o) => !o && setAssignFor(null)} className="max-w-3xl" title={`Assign a task due ${format(assignFor, 'EEEE, d MMMM')}`}
           description="The deadline is set to this day — change it below if you need a different date or time.">
           <AssignTaskForm flat
-            initial={{ deadlineDate: ymd(assignFor), startDate: ymd(assignFor < startOfDay(new Date()) ? assignFor : startOfDay(new Date())) }}
+            initial={{ deadlineDate: ymd(assignFor), startDate: ymd(today) }}
             onCancel={() => setAssignFor(null)}
             onDone={(t) => { setAssignFor(null); toast.success('It now appears on the calendar', { action: { label: 'Open task', onClick: () => navigate(`/tasks/${t.id}`) } }); }} />
         </Dialog>

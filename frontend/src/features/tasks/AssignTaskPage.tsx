@@ -1,12 +1,14 @@
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { AssignTaskForm } from './AssignTaskForm';
+import { todayYmd } from './TaskFields';
 
 export default function AssignTaskPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const due = params.get('due') ?? undefined; // e.g. /tasks/new?due=2026-12-20
+  const rawDue = params.get('due'); // e.g. /tasks/new?due=2026-12-20
+  const due = rawDue && rawDue >= todayYmd() ? rawDue : undefined;
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>

@@ -142,11 +142,12 @@ usersRouter.get(
     const me = req.user!;
     const t = await loadTargetUser(pool, me, uuid.parse(req.params.id));
     if (!t || !canViewUser(me, t)) throw notFound('Person not found');
-    const user = await getUserRow(pool, me.organizationId, t.id);
-    const team =
+    const [user, team] = await Promise.all([
+      getUserRow(pool, me.organizationId, t.id),
       t.role === 'EMPLOYEE' && (me.role === 'SUPER_ADMIN' || me.id === t.id)
-        ? (await pool.query(`select ${userColumns} ${userJoins} where u.manager_id = $1 and u.deleted_at is null order by p.full_name`, [t.id])).rows
-        : undefined;
+        ? pool.query(`select ${userColumns} ${userJoins} where u.manager_id = $1 and u.deleted_at is null order by p.full_name`, [t.id]).then((r) => r.rows)
+        : undefined,
+    ]);
     res.json({ data: { ...user, can_manage: canManageUser(me, t), team } });
   }),
 );
@@ -260,22 +261,30 @@ usersRouter.post(
   }),
 );
 
-/** Soft delete (admin): the person disappears from lists but their task history and analytics remain. */
+/**
+ * Permanent delete (admin): removes the person and their data from the database — profile, sign-in,
+ * notifications, the tasks they created and their own assignments — plus their files in storage.
+ * The audit trail records who deleted whom. Leaders must have their team moved or deleted first.
+ */
 usersRouter.delete(
   '/:id',
   requireRole('SUPER_ADMIN'),
   ah(async (req, res) => {
     const me = req.user!;
-    await withTransaction(async (c) => {
+    const paths = await withTransaction(async (c) => {
       const t = await manageable(c, me, req.params.id!);
-      const { rows } = await c.query('select count(*) as n from users where manager_id = $1 and deleted_at is null', [t.id]);
+      const { rows } = await c.query('select count(*)::int as n from users where manager_id = $1', [t.id]);
       if (rows[0].n > 0) throw conflict(`Move or delete their ${rows[0].n} team member(s) first`);
       const before = await getUserRow(c, me.organizationId, t.id);
-      await c.query(`update users set deleted_at = now(), status = 'DEACTIVATED' where id = $1`, [t.id]);
-      await c.query('update employee_profiles set deleted_at = now() where user_id = $1', [t.id]);
-      await revokeSessions(c, t.id);
-      await audit(c, { organizationId: me.organizationId, actorId: me.id, action: 'USER_DELETED', entityType: 'user', entityId: t.id, previous: before, ip: req.ip });
+      await audit(c, {
+        organizationId: me.organizationId, actorId: me.id, action: 'USER_DELETED', entityType: 'user', entityId: t.id,
+        previous: { full_name: before.full_name, employee_code: before.employee_code, role: before.role },
+        ip: req.ip,
+      });
+      const { rows: r } = await c.query<{ paths: string[] }>('select purge_user($1) as paths', [t.id]);
+      return r[0]!.paths;
     });
+    await removeObjects(paths); // after commit: files go only once the data is really gone
     res.status(204).end();
   }),
 );

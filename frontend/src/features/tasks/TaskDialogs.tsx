@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
@@ -7,24 +7,33 @@ import { Dialog } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/input';
 import { NativeSelect, SearchableSelect } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { errorMessage } from '@/lib/api';
+import { errorMessage, fieldErrors } from '@/lib/api';
 import { useTaskMutations, useTaskOptions, type Assignment, type TaskDetail } from './api';
-import { detailsDefaults, detailsSchema, TaskFields, toInput, type DetailsValues } from './TaskFields';
+import { detailsDefaults, localDate, makeDetailsSchema, TaskFields, todayYmd, toInput, type DetailsValues } from './TaskFields';
 
 export function EditTaskDialog({ task, onClose }: { task: TaskDetail; onClose: () => void }) {
   const { update } = useTaskMutations();
   const { data: opts } = useTaskOptions();
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<DetailsValues>({ resolver: zodResolver(detailsSchema), defaultValues: detailsDefaults(task) });
+  const today = todayYmd();
+  const origStart = localDate(task.start_at);
+  const origDeadline = localDate(task.deadline_at);
+  const schema = useMemo(() => makeDetailsSchema({ startDate: origStart, deadlineDate: origDeadline }), [origStart, origDeadline]);
+  const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm<DetailsValues>({ resolver: zodResolver(schema), defaultValues: detailsDefaults(task) });
   const onSubmit = async (v: DetailsValues) => {
     try { await update.mutateAsync({ id: task.id, ...toInput(v) }); toast.success('Task updated'); onClose(); }
-    catch (e) { toast.error(errorMessage(e)); }
+    catch (e) {
+      const fe = fieldErrors(e);
+      Object.entries(fe).forEach(([k, m]) => setError((k === 'deadlineAt' ? 'deadlineDate' : k === 'startAt' ? 'startDate' : k) as keyof DetailsValues, { message: m }));
+      toast.error(Object.keys(fe).length ? 'Please fix the highlighted fields' : errorMessage(e));
+    }
   };
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} title={`Edit OF-${task.task_number}`} className="max-w-3xl"
       description="Assignees are notified if the title, priority or deadline changes."
       footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button form="edit-task" type="submit" loading={isSubmitting}>Save changes</Button></>}>
       <form id="edit-task" onSubmit={handleSubmit(onSubmit)} noValidate>
-        <TaskFields register={register} errors={errors} categories={opts?.categories} taskTypes={opts?.taskTypes} />
+        <TaskFields register={register} errors={errors} categories={opts?.categories} taskTypes={opts?.taskTypes}
+          minStartDate={origStart < today ? '' : today} minDeadlineDate={origDeadline < today ? '' : today} />
       </form>
     </Dialog>
   );

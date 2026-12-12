@@ -10,8 +10,7 @@ import { navByRole, type Role } from './nav';
 export function AppShell({ role, userName, orgName, onLogout, bell, search }: { role: Role; userName?: string | null; orgName?: string; onLogout?: () => void; bell?: React.ReactNode; search?: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { theme, setTheme } = useTheme();
-  const isDark = document.documentElement.classList.contains('dark');
+  const { theme, isDark, setTheme } = useTheme();
   const items = navByRole[role];
 
   const nav = (
@@ -76,7 +75,14 @@ export function AppShell({ role, userName, orgName, onLogout, bell, search }: { 
           <span className="hidden truncate text-sm text-muted-foreground lg:inline">{orgName ?? branding.orgName}</span>
           {search && <div className="flex min-w-0 flex-1 justify-center px-2">{search}</div>}
           <div className={search ? "flex items-center gap-1" : "ml-auto flex items-center gap-1"}>
-            <Button variant="ghost" size="icon" aria-label="Toggle theme" onClick={() => setTheme(isDark ? 'light' : 'dark')} data-theme={theme}>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              onClick={() => setTheme(isDark ? 'light' : 'dark')}
+              data-theme={theme}
+            >
               {isDark ? <Sun /> : <Moon />}
             </Button>
             {bell}

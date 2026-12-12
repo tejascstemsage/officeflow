@@ -1,3 +1,4 @@
+import compression from 'compression';
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
@@ -27,6 +28,7 @@ export function createApp() {
   app.set('trust proxy', env.TRUST_PROXY); // Render's load balancer (+ the frontend's /api proxy, if used)
   app.disable('x-powered-by');
   app.use(helmet());
+  app.use(compression()); // gzip JSON/CSV responses — much smaller payloads on slow connections
   app.use(
     cors({
       origin: (origin, cb) => cb(null, !origin || corsOrigins.includes(origin)),

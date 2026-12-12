@@ -11,7 +11,7 @@ export interface Mail {
 
 let smtp: Transporter | null = null;
 
-export type MailResult = { ok: true; id?: string } | { ok: false; error: string; disabled?: boolean };
+export type MailResult = { ok: true; id?: string } | { ok: false; error: string; disabled?: boolean; permanent?: boolean };
 
 /** Sends one email and reports exactly what happened (used by the outbox for delivery logs and retries). */
 export async function deliverMail(m: Mail): Promise<MailResult> {
@@ -22,7 +22,10 @@ export async function deliverMail(m: Mail): Promise<MailResult> {
         host: env.SMTP_HOST,
         port: env.SMTP_PORT,
         secure: env.SMTP_PORT === 465,
-        auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
+        auth: { user: env.SMTP_USER, pass: env.SMTP_PASS?.replace(/\s+/g, '') },
+        connectionTimeout: 15_000,
+        greetingTimeout: 15_000,
+        socketTimeout: 20_000,
       });
       const info = await smtp.sendMail({ from: env.EMAIL_FROM, to: m.to, subject: m.subject, html: m.html, text: m.text });
       return { ok: true, id: info.messageId };
@@ -39,11 +42,19 @@ export async function deliverMail(m: Mail): Promise<MailResult> {
           : { sender: parseFrom(env.EMAIL_FROM!), to: [{ email: m.to }], subject: m.subject, htmlContent: m.html, textContent: m.text },
       ),
     });
-    if (!res.ok) return { ok: false, error: `${env.EMAIL_PROVIDER} responded ${res.status}: ${(await res.text()).slice(0, 200)}` };
+    if (!res.ok) {
+      const permanent = [400, 401, 403, 422].includes(res.status);
+      return { ok: false, error: `${env.EMAIL_PROVIDER} responded ${res.status}: ${(await res.text()).slice(0, 200)}`, permanent };
+    }
     const body = (await res.json().catch(() => ({}))) as { id?: string; messageId?: string };
     return { ok: true, id: body.id ?? body.messageId };
   } catch (err) {
-    return { ok: false, error: (err as Error).message.slice(0, 300) };
+    const e = err as Error & { code?: string; responseCode?: number };
+    const permanent = e.code === 'EAUTH' || e.responseCode === 535;
+    const msg = permanent
+      ? `SMTP authentication failed (${e.responseCode ?? e.code}): check SMTP_USER and use a valid Gmail App Password`
+      : e.message.slice(0, 300);
+    return { ok: false, error: msg, permanent };
   }
 }
 
