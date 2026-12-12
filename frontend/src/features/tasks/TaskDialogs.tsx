@@ -65,7 +65,7 @@ export function ReassignDialog({ task, onClose }: { task: TaskDetail; onClose: (
         <div className="space-y-1.5">
           <Label htmlFor="to">Give it to</Label>
           <SearchableSelect id="to" value={to} onChange={setTo} placeholder="Choose a person"
-            options={(opts?.assignees ?? []).filter((a) => !current.has(a.id)).map((a) => ({ value: a.id, label: a.full_name, hint: a.designation }))} />
+            options={(opts?.assignees ?? []).filter((a) => !current.has(a.id)).map((a) => ({ value: a.id, label: a.role === 'SUPER_ADMIN' ? `${a.full_name} (Admin)` : a.full_name, hint: a.designation }))} />
         </div>
       </div>
     </Dialog>

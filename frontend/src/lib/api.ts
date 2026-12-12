@@ -41,6 +41,8 @@ export function refreshSession(): Promise<string | null> {
 }
 
 export async function api<T>(path: string, init: RequestInit = {}, retry = true, whole = false): Promise<T> {
+  // App opened from cache: requests made while the session is being resumed wait for the new token.
+  if (!accessToken && refreshing && !path.startsWith('/auth/')) await refreshing;
   let res: Response;
   try {
     res = await raw(path, init);

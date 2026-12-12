@@ -26,7 +26,7 @@ export interface MyTask {
   block_reason: string | null; assigned_at: string; completed_at: string | null; is_overdue: boolean; completed_late: boolean | null; attachment_count: number;
 }
 export interface MyCounts { active: number; overdue: number; completed: number; unread: number }
-export interface Options { assignees: { id: string; full_name: string; employee_code: string; designation: string }[]; categories: string[]; taskTypes: string[] }
+export interface Options { assignees: { id: string; full_name: string; employee_code: string; designation: string; role?: string }[]; categories: string[]; taskTypes: string[] }
 
 export interface TaskInput {
   title: string; description: string; instructions: string | null; category: string | null; taskType: string | null; priority: Priority;
@@ -48,6 +48,20 @@ export const useMyTasks = (p: { bucket: string; search?: string; priority?: stri
   useQuery({ queryKey: ['tasks', 'mine', p], queryFn: () => getPaged<MyTask>('/tasks/mine', { ...p }) as Promise<Paged<MyTask> & { meta: { counts: MyCounts } }>, placeholderData: keepPreviousData, refetchInterval: 60_000 });
 export const useTask = (id: string) => useQuery({ queryKey: ['tasks', 'one', id], queryFn: () => api<TaskDetail>(`/tasks/${id}`), retry: false });
 
+/** The state an assignment will have after an action — mirrors the server's rules for instant feedback. */
+function optimistic(a: { status: TaskStatus; ack: Ack; progress: number }, action: string, body?: { progress?: number; reason?: string }) {
+  switch (action) {
+    case 'read': return { ack: a.ack === 'UNREAD' ? 'READ' as Ack : a.ack };
+    case 'accept': return { ack: 'ACCEPTED' as Ack };
+    case 'start': return { ack: 'ACCEPTED' as Ack, status: 'IN_PROGRESS' as TaskStatus };
+    case 'progress': return { progress: body?.progress ?? a.progress, status: a.status === 'PENDING' ? 'IN_PROGRESS' as TaskStatus : a.status };
+    case 'block': return { status: 'BLOCKED' as TaskStatus, block_reason: body?.reason ?? null };
+    case 'unblock': return { status: 'IN_PROGRESS' as TaskStatus, block_reason: null };
+    case 'complete': return { status: 'COMPLETED' as TaskStatus, progress: 100 };
+    default: return {};
+  }
+}
+
 export function useTaskMutations() {
   const qc = useQueryClient();
   // Task changes affect lists, the calendar, dashboards and the bell — refresh them all.
@@ -56,7 +70,18 @@ export function useTaskMutations() {
     create: useMutation({ mutationFn: (v: TaskInput & { assigneeIds: string[]; driveLinks: string[] }) => post<Task>('/tasks', v), onSuccess }),
     update: useMutation({ mutationFn: ({ id, ...v }: Partial<TaskInput> & { id: string }) => patch<Task>(`/tasks/${id}`, v), onSuccess }),
     reassign: useMutation({ mutationFn: ({ id, ...v }: { id: string; fromAssigneeId: string; toAssigneeId: string }) => post<Task>(`/tasks/${id}/reassign`, v), onSuccess }),
-    remove: useMutation({ mutationFn: (id: string) => del(`/tasks/${id}`), onSuccess }),
+    remove: useMutation({
+      mutationFn: (id: string) => del(`/tasks/${id}`),
+      onMutate: async (id) => {
+        await qc.cancelQueries({ queryKey: k.all });
+        const snap = qc.getQueriesData({ queryKey: k.all });
+        qc.setQueriesData<Paged<Task | MyTask>>({ queryKey: ['tasks', 'list'] }, (d) => d && { ...d, data: d.data.filter((t) => t.id !== id) });
+        qc.setQueriesData<Paged<Task | MyTask>>({ queryKey: ['tasks', 'mine'] }, (d) => d && { ...d, data: d.data.filter((t) => t.id !== id) });
+        return { snap };
+      },
+      onError: (_e, _v, ctx) => ctx?.snap.forEach(([key, data]) => qc.setQueryData(key, data)),
+      onSettled: onSuccess,
+    }),
     upload: useMutation({
       mutationFn: ({ id, files }: { id: string; files: File[] }) => {
         const fd = new FormData();
@@ -70,7 +95,20 @@ export function useTaskMutations() {
     act: useMutation({
       mutationFn: ({ assignmentId, action, body }: { assignmentId: string; action: 'read' | 'accept' | 'start' | 'progress' | 'block' | 'unblock' | 'complete'; body?: object }) =>
         post(`/assignments/${assignmentId}/${action}`, body ?? {}),
-      onSuccess,
+      // Show the change immediately; the server's answer then replaces it (or it's rolled back on error).
+      onMutate: async ({ assignmentId, action, body }) => {
+        await qc.cancelQueries({ queryKey: k.all });
+        const snap = qc.getQueriesData({ queryKey: k.all });
+        const apply = <T extends { status: TaskStatus; ack: Ack; progress: number; block_reason: string | null }>(a: T): T =>
+          ({ ...a, ...optimistic(a, action, body as { progress?: number; reason?: string } | undefined) });
+        qc.setQueriesData<Paged<MyTask>>({ queryKey: ['tasks', 'mine'] }, (d) =>
+          d && { ...d, data: d.data.map((t) => (t.assignment_id === assignmentId ? apply(t) : t)) });
+        qc.setQueriesData<TaskDetail>({ queryKey: ['tasks', 'one'] }, (d) =>
+          d && d.assignments?.some((a) => a.id === assignmentId) ? { ...d, assignments: d.assignments.map((a) => (a.id === assignmentId ? apply(a) : a)) } : d);
+        return { snap };
+      },
+      onError: (_e, _v, ctx) => ctx?.snap.forEach(([key, data]) => qc.setQueryData(key, data)),
+      onSettled: onSuccess,
     }),
   };
 }

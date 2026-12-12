@@ -69,6 +69,21 @@ d('tasks (integration)', async () => {
     expect((await create('A', [ids.subA1, ids.subA2])).status).toBe(201);
   });
 
+  it('employees (one level below admin) can assign to the admin, who then works the task like anyone else', async () => {
+    expect((await create('A1', [ids.admin])).status).toBe(403); // sub-users cannot
+    const opts = await request(app).get('/api/v1/tasks/options').set(as('A'));
+    expect(opts.body.data.assignees[0]).toMatchObject({ id: ids.admin, role: 'SUPER_ADMIN' });
+    const res = await create('A', [ids.admin, ids.subA1]);
+    expect(res.status).toBe(201);
+    const mine = await request(app).get('/api/v1/tasks/mine').set(as('admin'));
+    const row = mine.body.data.find((r: { task_id?: string; id: string }) => (r.task_id ?? r.id) === res.body.data.id) ?? mine.body.data[0];
+    expect(row).toBeTruthy();
+    const aid = res.body.data.assignments.find((a: { assignee_id: string }) => a.assignee_id === ids.admin).id;
+    expect((await act('admin', aid, 'progress', { progress: 40 })).status).toBeLessThan(300);
+    const n = await pool.query(`select count(*)::int as n from notifications where user_id = $1 and type = 'TASK_ASSIGNED'`, [ids.admin]);
+    expect(n.rows[0].n).toBe(1);
+  });
+
   it('validates dates (including disallowing backdated tasks) and Drive links', async () => {
     expect((await create('A', [ids.subA1], { startAt: new Date(Date.now() - 2 * day).toISOString() })).status).toBe(400);
     expect((await create('A', [ids.subA1], { startAt: new Date(Date.now() - 3 * day).toISOString(), deadlineAt: new Date(Date.now() - 2 * day).toISOString() })).status).toBe(400);

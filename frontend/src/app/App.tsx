@@ -1,6 +1,9 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister';
+import { clearPersistedData } from '@/features/auth/AuthProvider';
 import { Toaster, toast } from 'sonner';
 import { ThemeProvider } from '@/hooks/useTheme';
 import { Skeleton } from '@/components/ui/feedback';
@@ -36,8 +39,31 @@ const AuditLogsPage = lazy(() => import('@/features/audit/AuditLogsPage'));
 const TaskHistoryPage = lazy(() => import('@/features/tasks/pages').then((m) => ({ default: m.TaskHistoryPage })));
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 60_000, retry: 1, refetchOnWindowFocus: false } },
+  // gcTime must outlive the saved copy so restored data isn't thrown away straight after loading.
+  defaultOptions: { queries: { staleTime: 60_000, gcTime: 24 * 3600_000, retry: 1, refetchOnWindowFocus: false } },
 });
+
+/** Pages show the last data they had instantly (from this browser), then refresh it in the background. Cleared on sign-out. */
+const persister = createSyncStoragePersister({ storage: typeof window === 'undefined' ? undefined : window.localStorage, key: 'of-cache', throttleTime: 1000 });
+clearPersistedData.add(() => { try { localStorage.removeItem('of-cache'); } catch { /* ignore */ } });
+const persistOptions = {
+  persister, maxAge: 24 * 3600_000, buster: 'v1',
+  dehydrateOptions: { shouldDehydrateQuery: (q: { state: { status: string }; queryKey: readonly unknown[] }) => q.state.status === 'success' && q.queryKey[0] !== 'search' },
+};
+
+/** Download every page's code while the browser is idle, so moving between pages never waits on the network. */
+const preloadPages = () => [
+  () => import('@/features/dashboard/DashboardPage'), () => import('@/features/tasks/pages'), () => import('@/features/tasks/TaskDetailPage'),
+  () => import('@/features/tasks/AssignTaskPage'), () => import('@/features/analytics/CalendarPage'), () => import('@/features/notifications/NotificationsPage'),
+  () => import('@/features/people/EmployeesPage'), () => import('@/features/people/MyTeamPage'), () => import('@/features/people/PersonDetailPage'),
+  () => import('@/features/analytics/PerformanceAnalyticsPage'), () => import('@/features/inspection/TeamInspectionPage'),
+  () => import('@/features/inspection/InspectEmployeePage'), () => import('@/features/dashboard/TeamPerformancePage'),
+  () => import('@/features/profile/ProfilePage'), () => import('@/features/profile/SettingsPage'), () => import('@/features/audit/AuditLogsPage'),
+].forEach((load) => load().catch(() => undefined));
+if (typeof window !== 'undefined') {
+  const idle = (window as Window & { requestIdleCallback?: (cb: () => void) => void }).requestIdleCallback;
+  window.addEventListener('load', () => (idle ? idle(preloadPages) : setTimeout(preloadPages, 1500)));
+}
 
 const PageFallback = () => (
   <div className="space-y-4 p-6"><Skeleton className="h-8 w-48" /><div className="grid gap-4 sm:grid-cols-3"><Skeleton className="h-28" /><Skeleton className="h-28" /><Skeleton className="h-28" /></div></div>
@@ -51,13 +77,13 @@ function Shell() {
 const ADMIN = ['SUPER_ADMIN'] as const;
 const LEADS = ['SUPER_ADMIN', 'EMPLOYEE'] as const;
 const EMP = ['EMPLOYEE'] as const;
-const WORKERS = ['EMPLOYEE', 'SUB_USER'] as const;
+const WORKERS = ['SUPER_ADMIN', 'EMPLOYEE', 'SUB_USER'] as const; // admins can receive tasks from employees
 
 export default function App() {
   return (
     <ErrorBoundary>
       <ThemeProvider>
-        <QueryClientProvider client={queryClient}>
+        <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
           <BrowserRouter>
             <AuthProvider>
               <Suspense fallback={<PageFallback />}>
@@ -109,7 +135,7 @@ export default function App() {
             </AuthProvider>
           </BrowserRouter>
           <Toaster richColors position="top-right" closeButton />
-        </QueryClientProvider>
+        </PersistQueryClientProvider>
       </ThemeProvider>
     </ErrorBoundary>
   );

@@ -38,8 +38,35 @@ export function useNotificationMutations() {
   const qc = useQueryClient();
   const onSuccess = () => qc.invalidateQueries({ queryKey: ['notifications'] });
   return {
-    read: useMutation({ mutationFn: (id: string) => post(`/notifications/${id}/read`), onSuccess }),
-    readAll: useMutation({ mutationFn: () => post<{ updated: number }>('/notifications/read-all'), onSuccess }),
+    read: useMutation({
+      mutationFn: (id: string) => post(`/notifications/${id}/read`),
+      onMutate: async (id) => {
+        await qc.cancelQueries({ queryKey: ['notifications'] });
+        const snap = qc.getQueriesData({ queryKey: ['notifications'] });
+        const now = new Date().toISOString();
+        let changed = false;
+        qc.setQueriesData<Paged<Notification>>({ queryKey: ['notifications', 'list'] }, (d) => d && {
+          ...d, data: d.data.map((n) => (n.id === id && !n.read_at ? ((changed = true), { ...n, read_at: now }) : n)),
+        });
+        if (changed) qc.setQueryData<{ unread: number }>(['notifications', 'count'], (c) => c && { unread: Math.max(0, c.unread - 1) });
+        return { snap };
+      },
+      onError: (_e, _v, ctx) => ctx?.snap.forEach(([key, data]) => qc.setQueryData(key, data)),
+      onSettled: onSuccess,
+    }),
+    readAll: useMutation({
+      mutationFn: () => post<{ updated: number }>('/notifications/read-all'),
+      onMutate: async () => {
+        await qc.cancelQueries({ queryKey: ['notifications'] });
+        const snap = qc.getQueriesData({ queryKey: ['notifications'] });
+        const now = new Date().toISOString();
+        qc.setQueriesData<Paged<Notification>>({ queryKey: ['notifications', 'list'] }, (d) => d && { ...d, data: d.data.map((n) => ({ ...n, read_at: n.read_at ?? now })) });
+        qc.setQueryData<{ unread: number }>(['notifications', 'count'], (c) => c && { unread: 0 });
+        return { snap };
+      },
+      onError: (_e, _v, ctx) => ctx?.snap.forEach(([key, data]) => qc.setQueryData(key, data)),
+      onSettled: onSuccess,
+    }),
     retry: useMutation({ mutationFn: (id: string) => post(`/notifications/deliveries/${id}/retry`), onSuccess }),
     savePrefs: useMutation({
       mutationFn: (v: Partial<{ inApp: boolean; email: boolean; whatsapp: boolean; progressUpdates: boolean; deadlineReminders: boolean }>) =>

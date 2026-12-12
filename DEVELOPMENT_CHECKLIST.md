@@ -107,3 +107,5 @@ Legend: ✅ done & verified · 🟡 partial · ⬜ pending
 - [x] Faster: parallel DB queries on dashboards, inspection, person and task detail; gzip responses; fewer refetches
 - [x] Deleting a member erases them from the database (migration 0008 `purge_user`); email/ID reusable; earlier soft-deleted members purged
 - [x] No backdated tasks: start/deadline must be today or later (server + forms + calendar)
+- [x] Employees (level below admin) can assign tasks to the admin; admin has a My Tasks page
+- [x] Instant UI: optimistic task actions, notification reads and deletes; cached session + page data in the browser (cleared on sign-out); all pages preloaded when idle; long-term caching of built assets

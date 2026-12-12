@@ -79,8 +79,8 @@ export function AssignTaskForm({ initial, onDone, onCancel, flat }: {
           <Label htmlFor="assigneeIds">Assign to<span className="text-danger-ink"> *</span></Label>
           <Controller control={control} name="assigneeIds" render={({ field }) => (
             <MultiSelect id="assigneeIds" value={field.value} onChange={field.onChange} invalid={!!errors.assigneeIds}
-              placeholder={isAdmin ? 'Search employees…' : 'Search your team…'}
-              options={opts.assignees.map((a) => ({ value: a.id, label: a.full_name, hint: a.designation }))} />
+              placeholder={isAdmin ? 'Search employees…' : 'Search your team or the admin…'}
+              options={opts.assignees.map((a) => ({ value: a.id, label: a.role === 'SUPER_ADMIN' ? `${a.full_name} (Admin)` : a.full_name, hint: a.designation }))} />
           )} />
           <p className="text-xs text-muted-foreground">Choosing several people gives each their own copy to track — progress is measured per person.</p>
           <FieldError message={errors.assigneeIds?.message} />

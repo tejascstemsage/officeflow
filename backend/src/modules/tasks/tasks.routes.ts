@@ -48,16 +48,16 @@ async function ownedTask(db: Db, me: AuthUser, id: string) {
   return t;
 }
 
-/** Who the caller may assign to: admin → active employees; employee → own active sub-users. */
+/** Who the caller may assign to: admin → active employees; employee → own active sub-users and the admin (one level up). */
 async function assertAssignable(db: Db, me: AuthUser, ids: string[]) {
   const unique = [...new Set(ids)];
   const { rows } = await db.query(
     `select id from users where id = any($1::uuid[]) and organization_id = $2 and deleted_at is null and status = 'ACTIVE'
-       and ${me.role === 'SUPER_ADMIN' ? `role = 'EMPLOYEE'` : `role = 'SUB_USER' and manager_id = $3`}`,
+       and ${me.role === 'SUPER_ADMIN' ? `role = 'EMPLOYEE'` : `((role = 'SUB_USER' and manager_id = $3) or role = 'SUPER_ADMIN')`}`,
     me.role === 'SUPER_ADMIN' ? [unique, me.organizationId] : [unique, me.organizationId, me.id],
   );
   if (rows.length !== unique.length)
-    throw forbidden(me.role === 'SUPER_ADMIN' ? 'Tasks can only be assigned to active employees' : 'You can only assign tasks to active members of your own team');
+    throw forbidden(me.role === 'SUPER_ADMIN' ? 'Tasks can only be assigned to active employees' : 'You can only assign tasks to your own team members or the admin');
   return unique;
 }
 
@@ -103,10 +103,10 @@ tasksRouter.get(
   ah(async (req, res) => {
     const me = req.user!;
     const { rows: assignees } = await pool.query(
-      `select u.id, p.full_name, p.employee_code, p.designation from users u join employee_profiles p on p.user_id = u.id
+      `select u.id, p.full_name, p.employee_code, p.designation, u.role from users u join employee_profiles p on p.user_id = u.id
         where u.organization_id = $1 and u.deleted_at is null and u.status = 'ACTIVE'
-          and ${me.role === 'SUPER_ADMIN' ? `u.role = 'EMPLOYEE'` : `u.role = 'SUB_USER' and u.manager_id = $2`}
-        order by p.full_name`,
+          and ${me.role === 'SUPER_ADMIN' ? `u.role = 'EMPLOYEE'` : `((u.role = 'SUB_USER' and u.manager_id = $2) or u.role = 'SUPER_ADMIN')`}
+        order by (u.role = 'SUPER_ADMIN') desc, p.full_name`,
       me.role === 'SUPER_ADMIN' ? [me.organizationId] : [me.organizationId, me.id],
     );
     const { rows: cats } = await pool.query(`select distinct category as v from tasks where organization_id = $1 and category is not null`, [me.organizationId]);

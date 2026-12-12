@@ -12,6 +12,7 @@ export const navByRole: Record<Role, NavItem[]> = {
     { label: 'Overview', to: '/', icon: LayoutDashboard },
     { label: 'Employees', to: '/employees', icon: Users },
     { label: 'Assign Tasks', to: '/tasks/new', icon: PlusSquare },
+    { label: 'My Tasks', to: '/my-tasks', icon: ClipboardList },
     { label: 'All Tasks', to: '/tasks', icon: ListChecks },
     { label: 'Team Inspection', to: '/inspection', icon: Eye },
     { label: 'Performance Analytics', to: '/analytics', icon: BarChart3 },

@@ -32,15 +32,28 @@ interface AuthCtx {
 
 const Ctx = createContext<AuthCtx | null>(null);
 
+/** Last signed-in profile, so a returning user sees the app instantly while the session resumes. */
+const ME_KEY = 'of-me';
+const readCachedMe = (): Me | null => { try { return JSON.parse(localStorage.getItem(ME_KEY) ?? 'null') as Me | null; } catch { return null; } };
+const writeCachedMe = (me: Me | null) => { try { if (me) localStorage.setItem(ME_KEY, JSON.stringify(me)); else localStorage.removeItem(ME_KEY); } catch { /* storage unavailable */ } };
+const cachedMe = readCachedMe();
+// Start resuming the session as soon as the app loads — before any page asks for data.
+const bootRefresh = refreshSession();
+
+export const clearPersistedData = new Set<() => void>();
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<Me | null>(null);
-  const [status, setStatus] = useState<AuthCtx['status']>('loading');
+  // Optimistic start: a returning user goes straight into the app; we sign them out if the session turns out to be gone.
+  const [user, setUser] = useState<Me | null>(cachedMe);
+  const [status, setStatus] = useState<AuthCtx['status']>(cachedMe ? 'authenticated' : 'loading');
   const qc = useQueryClient();
 
   const reset = useCallback(() => {
     setAccessToken(null);
     setUser(null);
     setStatus('anonymous');
+    writeCachedMe(null);
+    clearPersistedData.forEach((fn) => fn());
     qc.clear();
   }, [qc]);
 
@@ -48,6 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAccessToken(token);
     const me = await api<Me>('/me');
     setUser(me);
+    writeCachedMe(me);
     setStatus('authenticated');
     return me;
   }, []);
@@ -58,7 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       reset();
       toast.warning('Your session expired. Please sign in again.');
     });
-    refreshSession().then((t) => (t ? establish(t).catch(reset) : reset()));
+    bootRefresh.then((t) => (t ? establish(t).catch(reset) : reset()));
   }, [establish, reset]);
 
   const logout = useCallback(async () => {
@@ -66,7 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     reset();
   }, [reset]);
 
-  const reload = useCallback(async () => setUser(await api<Me>('/me')), []);
+  const reload = useCallback(async () => { const me = await api<Me>('/me'); setUser(me); writeCachedMe(me); }, []);
 
   const value = useMemo(() => ({ user, status, establish, logout, reload }), [user, status, establish, logout, reload]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
