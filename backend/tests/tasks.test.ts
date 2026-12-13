@@ -69,10 +69,23 @@ d('tasks (integration)', async () => {
     expect((await create('A', [ids.subA1, ids.subA2])).status).toBe(201);
   });
 
+  it('everyone can assign tasks to themselves; team members only to themselves', async () => {
+    for (const [who, id] of [['admin', ids.admin], ['A', ids.empA], ['A1', ids.subA1]] as const) {
+      expect((await create(who, [id])).status).toBe(201);
+      const opts = (await request(app).get('/api/v1/tasks/options').set(as(who))).body.data.assignees;
+      expect(opts[0]).toMatchObject({ id, is_self: true }); // "yourself" is listed first
+    }
+    expect((await request(app).get('/api/v1/tasks/options').set(as('A1'))).body.data.assignees).toHaveLength(1);
+    expect((await create('A1', [ids.subA2 ?? ids.empA])).status).toBe(403);
+    expect((await create('A1', [ids.subA1, ids.empA])).status).toBe(403);
+    const mine = (await request(app).get('/api/v1/tasks/mine').set(as('A1'))).body.data;
+    expect(mine.length).toBeGreaterThan(0);
+  });
+
   it('employees (one level below admin) can assign to the admin, who then works the task like anyone else', async () => {
     expect((await create('A1', [ids.admin])).status).toBe(403); // sub-users cannot
     const opts = await request(app).get('/api/v1/tasks/options').set(as('A'));
-    expect(opts.body.data.assignees[0]).toMatchObject({ id: ids.admin, role: 'SUPER_ADMIN' });
+    expect(opts.body.data.assignees.find((a: { id: string }) => a.id === ids.admin)).toMatchObject({ role: 'SUPER_ADMIN' });
     const res = await create('A', [ids.admin, ids.subA1]);
     expect(res.status).toBe(201);
     const mine = await request(app).get('/api/v1/tasks/mine').set(as('admin'));

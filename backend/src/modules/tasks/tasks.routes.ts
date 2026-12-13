@@ -49,15 +49,31 @@ async function ownedTask(db: Db, me: AuthUser, id: string) {
 }
 
 /** Who the caller may assign to: admin → active employees; employee → own active sub-users and the admin (one level up). */
+/**
+ * Who the caller may assign to:
+ *  - everyone can assign to themselves (a personal task: shows on their own dashboard, never emailed)
+ *  - admin → active employees
+ *  - employee → own active team members and the admin (one level up)
+ *  - team member → only themselves
+ */
+const assignableWhere = (me: AuthUser, col = '') =>
+  me.role === 'SUPER_ADMIN' ? `(${col}role = 'EMPLOYEE' or ${col}id = $SELF)`
+  : me.role === 'EMPLOYEE' ? `((${col}role = 'SUB_USER' and ${col}manager_id = $SELF) or ${col}role = 'SUPER_ADMIN' or ${col}id = $SELF)`
+  : `${col}id = $SELF`;
+
 async function assertAssignable(db: Db, me: AuthUser, ids: string[]) {
   const unique = [...new Set(ids)];
   const { rows } = await db.query(
     `select id from users where id = any($1::uuid[]) and organization_id = $2 and deleted_at is null and status = 'ACTIVE'
-       and ${me.role === 'SUPER_ADMIN' ? `role = 'EMPLOYEE'` : `((role = 'SUB_USER' and manager_id = $3) or role = 'SUPER_ADMIN')`}`,
-    me.role === 'SUPER_ADMIN' ? [unique, me.organizationId] : [unique, me.organizationId, me.id],
+       and ${assignableWhere(me).replaceAll('$SELF', '$3')}`,
+    [unique, me.organizationId, me.id],
   );
   if (rows.length !== unique.length)
-    throw forbidden(me.role === 'SUPER_ADMIN' ? 'Tasks can only be assigned to active employees' : 'You can only assign tasks to your own team members or the admin');
+    throw forbidden(
+      me.role === 'SUPER_ADMIN' ? 'Tasks can only be assigned to active employees or yourself'
+      : me.role === 'EMPLOYEE' ? 'You can only assign tasks to yourself, your own team members or the admin'
+      : 'You can only create tasks for yourself',
+    );
   return unique;
 }
 
@@ -99,15 +115,14 @@ async function getTask(db: Db, me: AuthUser, id: string) {
 // ---------- Options for the assign form ----------
 tasksRouter.get(
   '/options',
-  requireRole('SUPER_ADMIN', 'EMPLOYEE'),
   ah(async (req, res) => {
     const me = req.user!;
     const { rows: assignees } = await pool.query(
-      `select u.id, p.full_name, p.employee_code, p.designation, u.role from users u join employee_profiles p on p.user_id = u.id
+      `select u.id, p.full_name, p.employee_code, p.designation, u.role, u.id = $2 as is_self from users u join employee_profiles p on p.user_id = u.id
         where u.organization_id = $1 and u.deleted_at is null and u.status = 'ACTIVE'
-          and ${me.role === 'SUPER_ADMIN' ? `u.role = 'EMPLOYEE'` : `((u.role = 'SUB_USER' and u.manager_id = $2) or u.role = 'SUPER_ADMIN')`}
-        order by (u.role = 'SUPER_ADMIN') desc, p.full_name`,
-      me.role === 'SUPER_ADMIN' ? [me.organizationId] : [me.organizationId, me.id],
+          and ${assignableWhere(me, 'u.').replaceAll('$SELF', '$2')}
+        order by (u.id = $2) desc, (u.role = 'SUPER_ADMIN') desc, p.full_name`,
+      [me.organizationId, me.id],
     );
     const { rows: cats } = await pool.query(`select distinct category as v from tasks where organization_id = $1 and category is not null`, [me.organizationId]);
     const { rows: types } = await pool.query(`select distinct task_type as v from tasks where organization_id = $1 and task_type is not null`, [me.organizationId]);
@@ -118,7 +133,6 @@ tasksRouter.get(
 // ---------- Create ----------
 tasksRouter.post(
   '/',
-  requireRole('SUPER_ADMIN', 'EMPLOYEE'),
   ah(async (req, res) => {
     const me = req.user!;
     const input = createTaskSchema.parse(req.body);

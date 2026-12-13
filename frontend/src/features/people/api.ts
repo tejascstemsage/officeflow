@@ -3,7 +3,7 @@ import { api, del, getPaged, patch, post } from '@/lib/api';
 import type { Role } from '@/components/layout/nav';
 
 export type Status = 'INVITED' | 'ACTIVE' | 'DEACTIVATED';
-export type EmploymentType = 'FULL_TIME' | 'PART_TIME' | 'CONTRACT' | 'INTERN';
+export type EmploymentType = 'FULL_TIME' | 'PART_TIME' | 'CONTRACT' | 'INTERN' | 'CONSULTANT';
 
 export interface Person {
   id: string;
@@ -42,7 +42,9 @@ export interface ListParams { search?: string; role?: string; status?: string; m
 
 export const statusLabel: Record<Status, string> = { INVITED: 'Invited', ACTIVE: 'Active', DEACTIVATED: 'Deactivated' };
 export const statusTone = { INVITED: 'warning', ACTIVE: 'success', DEACTIVATED: 'neutral' } as const;
-export const employmentLabel: Record<EmploymentType, string> = { FULL_TIME: 'Full-time', PART_TIME: 'Part-time', CONTRACT: 'Contract', INTERN: 'Intern' };
+export const employmentLabel: Record<EmploymentType, string> = { FULL_TIME: 'Full-time', PART_TIME: 'Part-time', CONTRACT: 'Contract', INTERN: 'Intern', CONSULTANT: 'Consultant' };
+/** Interns and consultants can be converted to employees. */
+export const convertible = (t: EmploymentType) => t === 'INTERN' || t === 'CONSULTANT';
 
 const keys = { all: ['people'] as const, list: (p: ListParams) => ['people', 'list', p] as const, one: (id: string) => ['people', 'one', id] as const };
 
@@ -68,6 +70,10 @@ export function usePersonMutations() {
     deactivate: useMutation({ mutationFn: (id: string) => post<Person>(`/users/${id}/deactivate`), ...opts }),
     activate: useMutation({ mutationFn: (id: string) => post<Person>(`/users/${id}/activate`), ...opts }),
     remove: useMutation({ mutationFn: (id: string) => del(`/users/${id}`), ...opts }),
+    convert: useMutation({
+      mutationFn: ({ id, ...v }: { id: string; employmentType: 'FULL_TIME' | 'PART_TIME' | 'CONTRACT'; designation?: string; makeEmployee: boolean }) => post<Person>(`/users/${id}/convert`, v),
+      ...opts,
+    }),
     resendInvite: useMutation({ mutationFn: (id: string) => post<InviteResult>(`/users/${id}/resend-invite`) }),
     sendReset: useMutation({ mutationFn: (id: string) => post<InviteResult>(`/users/${id}/send-password-reset`) }),
   };

@@ -11,7 +11,7 @@ import { ah } from '../../utils/async.js';
 import { badRequest, conflict, forbidden, HttpError, notFound } from '../../utils/http.js';
 import { sendInvite, sendResetLink } from './invites.js';
 import { getUserRow, uniqueViolationMessage, userColumns, userJoins } from './users.repo.js';
-import { createUserSchema, listQuerySchema, updateUserSchema } from './users.schemas.js';
+import { convertSchema, createUserSchema, listQuerySchema, updateUserSchema } from './users.schemas.js';
 
 export const usersRouter = Router();
 usersRouter.use(authenticate);
@@ -193,6 +193,44 @@ usersRouter.patch(
 );
 
 // ---------- Status ----------
+/**
+ * Convert an intern or consultant to an employee (admin only).
+ * Changes the employment type (Full-time by default) and optionally the designation. With
+ * makeEmployee, a team member also becomes an Employee: they leave their leader's team, report to
+ * the administrator, and can lead a team and assign tasks. Their tasks and history stay as they are.
+ */
+usersRouter.post(
+  '/:id/convert',
+  requireRole('SUPER_ADMIN'),
+  ah(async (req, res) => {
+    const me = req.user!;
+    const input = convertSchema.parse(req.body ?? {});
+    await withTransaction(async (c) => {
+      const t = await manageable(c, me, req.params.id!);
+      const before = await getUserRow(c, me.organizationId, t.id);
+      if (!['INTERN', 'CONSULTANT'].includes(before.employment_type)) {
+        throw badRequest('Only interns and consultants can be converted. Use Edit details to change anything else.');
+      }
+      const promote = input.makeEmployee && before.role === 'SUB_USER';
+      await c.query(
+        `update employee_profiles set employment_type = $2, designation = coalesce($3, designation) where user_id = $1`,
+        [t.id, input.employmentType, input.designation ?? null],
+      );
+      if (promote) {
+        await c.query(`update users set role = 'EMPLOYEE', manager_id = $2 where id = $1`, [t.id, me.id]); // employees report to the admin
+        await revokeSessions(c, t.id); // their next sign-in gets the new menu and permissions
+      }
+      await audit(c, {
+        organizationId: me.organizationId, actorId: me.id, action: 'USER_CONVERTED', entityType: 'user', entityId: t.id,
+        previous: { employment_type: before.employment_type, role: before.role, designation: before.designation, manager_id: before.manager_id },
+        next: { employment_type: input.employmentType, role: promote ? 'EMPLOYEE' : before.role, designation: input.designation ?? before.designation, manager_id: promote ? me.id : before.manager_id },
+        ip: req.ip,
+      });
+    });
+    res.json({ data: await getUserRow(pool, me.organizationId, req.params.id!) });
+  }),
+);
+
 usersRouter.post(
   '/:id/deactivate',
   ah(async (req, res) => {

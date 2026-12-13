@@ -126,6 +126,36 @@ d('notifications (integration)', async () => {
     expect((await deliveries('WHATSAPP')).at(-1)).toMatchObject({ status: 'FAILED', attempts: 1, last_error: 'Template not approved' });
   });
 
+  it('personal tasks (assigned to yourself) are never emailed and do not notify you about your own actions', async () => {
+    const own = (await assign('A1', ids.subA1)).body.data;
+    expect(own.id).toBeTruthy();
+    const aid = own.assignments[0].id;
+    await request(app).post(`/api/v1/assignments/${aid}/progress`).set(as('A1')).send({ progress: 50 });
+    await request(app).post(`/api/v1/assignments/${aid}/complete`).set(as('A1')).send({});
+    const notes = await pool.query(`select type from notifications where task_id = $1`, [own.id]);
+    expect(notes.rows).toEqual([]);
+    expect(await deliveries()).toEqual([]);
+
+    // Reminders/overdue for a personal task: in the app only, never emailed.
+    const soon = (await assign('A', ids.empA, { deadlineAt: new Date(Date.now() + 2 * hour).toISOString() })).body.data;
+    expect((await runReminders()).reminders).toBe(1);
+    const r = await pool.query(`select type from notifications where task_id = $1`, [soon.id]);
+    expect(r.rows.map((x) => x.type)).toEqual(['DEADLINE_REMINDER']);
+    expect(await deliveries()).toEqual([]);
+    expect(await deliveries('WHATSAPP')).toEqual([]);
+  });
+
+  it('a task for yourself and others: the others get the email; you only hear about what they do', async () => {
+    const t = (await request(app).post('/api/v1/tasks').set(as('A')).send({ title: 'Lab setup', startAt: new Date().toISOString(), deadlineAt: new Date(Date.now() + 72 * hour).toISOString(), assigneeIds: [ids.empA, ids.subA1] })).body.data;
+    const toA = await pool.query(`select type from notifications where task_id = $1 and user_id = $2`, [t.id, ids.empA]);
+    expect(toA.rows).toEqual([]);
+    expect((await deliveries()).map((d) => d.recipient)).toEqual(['a1@test.dev']);
+    const a1 = t.assignments.find((x: { assignee_id: string }) => x.assignee_id === ids.subA1).id;
+    await request(app).post(`/api/v1/assignments/${a1}/complete`).set(as('A1')).send({});
+    const after = await pool.query(`select type from notifications where task_id = $1 and user_id = $2`, [t.id, ids.empA]);
+    expect(after.rows.map((x) => x.type)).toContain('TASK_COMPLETED');
+  });
+
   it('deadline reminders and overdue alerts are sent once per deadline, and again if the deadline moves', async () => {
     const soon = (await assign('A', ids.subA1, { deadlineAt: new Date(Date.now() + 2 * hour).toISOString() })).body.data;
     const late = (await assign('A', ids.subA1, { title: 'Late one' })).body.data;

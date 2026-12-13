@@ -121,6 +121,30 @@ d('people management (integration)', async () => {
     expect((await request(app).post(`/api/v1/users/${ids.subA1}/send-password-reset`).set(as('A'))).body.data.resetUrl).toMatch(/reset-password/);
   });
 
+  it('interns and consultants can be converted to employees by the admin', async () => {
+    await pool.query(`update employee_profiles set employment_type = 'INTERN' where user_id = $1`, [ids.subA1]);
+    expect((await request(app).post(`/api/v1/users/${ids.subA1}/convert`).set(as('A')).send({})).status).toBe(403);
+    // employment type only: stays in the same team
+    let r = await request(app).post(`/api/v1/users/${ids.subA1}/convert`).set(as('admin')).send({ employmentType: 'FULL_TIME', designation: 'Robotics Trainer' });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body.data).toMatchObject({ employment_type: 'FULL_TIME', designation: 'Robotics Trainer', role: 'SUB_USER', manager_id: ids.empA });
+    expect((await request(app).post(`/api/v1/users/${ids.subA1}/convert`).set(as('admin')).send({})).status).toBe(400); // already an employee
+
+    // consultant in a team → promoted to Employee (leaves the team, reports to admin)
+    await pool.query(`update employee_profiles set employment_type = 'CONSULTANT' where user_id = $1`, [ids.subA1]);
+    r = await request(app).post(`/api/v1/users/${ids.subA1}/convert`).set(as('admin')).send({ makeEmployee: true });
+    expect(r.body.data, JSON.stringify(r.body)).toMatchObject({ employment_type: 'FULL_TIME', role: 'EMPLOYEE', manager_id: ids.admin });
+    const log = (await pool.query(`select previous_value, new_value from audit_logs where action = 'USER_CONVERTED' order by created_at desc limit 1`)).rows[0];
+    expect(log.previous_value).toMatchObject({ employment_type: 'CONSULTANT', role: 'SUB_USER' });
+    expect(log.new_value).toMatchObject({ role: 'EMPLOYEE' });
+  });
+
+  it('consultant is an employment type', async () => {
+    const r = await request(app).post('/api/v1/users').set(as('admin')).send(person({ email: 'c@test.dev', employeeCode: 'c1', employmentType: 'CONSULTANT', role: 'EMPLOYEE' }));
+    expect(r.status).toBe(201);
+    expect(r.body.data.user?.employment_type ?? r.body.data.employment_type).toBe('CONSULTANT');
+  });
+
   it('delete removes the person and their data permanently, so the same email and ID can be added again', async () => {
     const t = (await request(app).post('/api/v1/tasks').set(as('A')).send({ title: 'Kit audit', startAt: new Date().toISOString(), deadlineAt: new Date(Date.now() + 86_400_000).toISOString(), assigneeIds: [ids.subA1] })).body.data;
     expect((await request(app).delete(`/api/v1/users/${ids.subA1}`).set(as('A'))).status).toBe(403);

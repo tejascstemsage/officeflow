@@ -113,3 +113,6 @@ Legend: ✅ done & verified · 🟡 partial · ⬜ pending
 - [x] Mobile app (Android + iPhone) in `mobile/` via Capacitor: loads the live site, native back button, status bar, share-sheet downloads, external links, offline screen, icon + splash
 - [x] GitHub Actions builds the Android APK (and signed release/AAB when secrets are set)
 - [x] Direct messages (`/messages`, migration 0009): 1:1 chat with anyone in the org, live delivery, unread badges, "Seen", delete own messages; never emailed, no notifications; private to the two people
+- [x] Employment type "Consultant" (migration 0010)
+- [x] Convert interns/consultants to employees (admin; `POST /users/:id/convert`, optional promotion of a team member to Employee; audited)
+- [x] Personal tasks: everyone can assign tasks to themselves (team members only to themselves); never emailed/WhatsApp'd, no self-notifications; reminders/overdue in-app only

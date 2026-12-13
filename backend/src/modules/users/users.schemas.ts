@@ -14,7 +14,14 @@ const optionalPhone = z
   .optional()
   .transform((v) => (v ? v : null));
 
-export const employmentType = z.enum(['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERN']);
+export const employmentType = z.enum(['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERN', 'CONSULTANT']);
+
+/** Interns and consultants can be converted to employees (admin only). */
+export const convertSchema = z.object({
+  employmentType: z.enum(['FULL_TIME', 'PART_TIME', 'CONTRACT']).default('FULL_TIME'),
+  designation: z.string().trim().min(2, 'Enter a designation').max(100).optional(),
+  makeEmployee: z.boolean().default(false), // team member → Employee (can lead a team and assign tasks)
+});
 
 const profileFields = {
   fullName: z.string().trim().min(2, 'Enter the full name').max(120),

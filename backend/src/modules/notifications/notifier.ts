@@ -25,6 +25,8 @@ export interface Note {
   dedupeKey?: string;
   /** Send an email too. A string gives a fuller email text than the in-app body. */
   email?: boolean | string | { heading: string; intro: string };
+  /** Set internally for personal (self-assigned) tasks: in-app only. */
+  personal?: boolean;
 }
 
 interface Recipient {
@@ -50,6 +52,27 @@ export class Notifier {
     );
     const who = r[0];
     if (!who) return undefined;
+
+    // Personal tasks: things you assigned to yourself never use email/WhatsApp and never notify you
+    // about your own actions. They live on your own dashboard; deadline reminders and overdue alerts
+    // still appear in the app (bell), but are not emailed.
+    if (n.taskId) {
+      const { rows: t } = await db.query<{ mine: boolean; self_assigned: boolean; only_me: boolean }>(
+        `select t.created_by = $2 as mine,
+                exists (select 1 from task_assignments a where a.task_id = t.id and a.assignee_id = $2) as self_assigned,
+                not exists (select 1 from task_assignments a where a.task_id = t.id and a.assignee_id <> $2) as only_me
+           from tasks t where t.id = $1`,
+        [n.taskId, n.userId],
+      );
+      const k = t[0];
+      if (k?.mine && k.self_assigned) {
+        const ownAction = ['TASK_ASSIGNED', 'TASK_REASSIGNED', 'TASK_UPDATED', 'TASK_DELETED'].includes(n.type);
+        const ownProgress = ['TASK_PROGRESS', 'TASK_COMPLETED', 'TASK_BLOCKED', 'TASK_UNBLOCKED'].includes(n.type) && k.only_me;
+        if (ownAction || ownProgress) return undefined;
+        n = { ...n, email: false, personal: true };
+      }
+    }
+
     const { rows } = await db.query(
       `insert into notifications(user_id, type, title, body, task_id, dedupe_key, show_in_app, email_body)
        values ($1,$2,$3,$4,$5,$6,$7,$8) on conflict (user_id, dedupe_key) do nothing returning id`,
@@ -67,7 +90,7 @@ export class Notifier {
         : null;
       await this.enqueue(db, id, 'EMAIL', who.email, skip);
     }
-    if (WHATSAPP_TEMPLATES[n.type]) {
+    if (WHATSAPP_TEMPLATES[n.type] && !n.personal) {
       const skip =
         !features.whatsapp ? 'WhatsApp is not configured on the server'
         : who.org_whatsapp !== true ? 'WhatsApp is turned off for the organization'

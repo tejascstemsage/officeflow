@@ -26,7 +26,7 @@ export interface MyTask {
   block_reason: string | null; assigned_at: string; completed_at: string | null; is_overdue: boolean; completed_late: boolean | null; attachment_count: number;
 }
 export interface MyCounts { active: number; overdue: number; completed: number; unread: number }
-export interface Options { assignees: { id: string; full_name: string; employee_code: string; designation: string; role?: string }[]; categories: string[]; taskTypes: string[] }
+export interface Options { assignees: { id: string; full_name: string; employee_code: string; designation: string; role?: string; is_self?: boolean }[]; categories: string[]; taskTypes: string[] }
 
 export interface TaskInput {
   title: string; description: string; instructions: string | null; category: string | null; taskType: string | null; priority: Priority;

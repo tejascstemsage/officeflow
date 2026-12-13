@@ -119,7 +119,6 @@ export default function App() {
                         <Route path="audit-logs" element={<AuditLogsPage />} />
                       </Route>
                       <Route element={<RequireAuth roles={[...LEADS]} />}>
-                        <Route path="tasks/new" element={<AssignTaskPage />} />
                         <Route path="calendar" element={<CalendarPage />} />
                         <Route path="analytics" element={<PerformanceAnalyticsPage />} />
                       </Route>
@@ -130,6 +129,7 @@ export default function App() {
                       </Route>
                       <Route element={<RequireAuth roles={[...WORKERS]} />}>
                         <Route path="my-tasks" element={<MyTasksPage />} />
+                        <Route path="tasks/new" element={<AssignTaskPage />} /> {/* team members: personal tasks only */}
                         <Route path="history" element={<TaskHistoryPage />} />
                       </Route>
                       <Route path="unauthorized" element={<UnauthorizedPage />} />

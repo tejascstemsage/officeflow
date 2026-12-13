@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Ban, KeyRound, Mail, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { Ban, BadgeCheck, KeyRound, Mail, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/dialog';
 import type { MenuItem } from '@/components/ui/menu';
 import { errorMessage } from '@/lib/api';
-import { usePersonMutations, type InviteResult, type Person } from './api';
+import { convertible, usePersonMutations, type InviteResult, type Person } from './api';
+import { ConvertDialog } from './ConvertDialog';
 import { LinkDialog } from './LinkDialog';
 import { PersonFormDialog, type FormMode } from './PersonFormDialog';
 
@@ -19,6 +20,7 @@ export function usePersonActions(scope: 'admin' | 'employee', onDeleted?: () => 
   const [form, setForm] = useState<FormMode | null>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [link, setLink] = useState<{ url: string; kind: 'invite' | 'reset'; name: string } | null>(null);
+  const [converting, setConverting] = useState<Person | null>(null);
 
   const showLink = (r: InviteResult, name: string) => {
     if (r.inviteUrl) setLink({ url: r.inviteUrl, kind: 'invite', name });
@@ -51,6 +53,7 @@ export function usePersonActions(scope: 'admin' | 'employee', onDeleted?: () => 
 
   const itemsFor = (p: Person): MenuItem[] => [
     { label: 'Edit details', icon: Pencil, onSelect: () => setForm({ scope, person: p }) },
+    { label: 'Convert to employee', icon: BadgeCheck, onSelect: () => setConverting(p), hidden: scope !== 'admin' || !convertible(p.employment_type) || p.status === 'DEACTIVATED' },
     { label: 'Resend invitation', icon: Mail, onSelect: () => sendLink(p, 'invite'), hidden: p.status !== 'INVITED' },
     { label: 'Send password reset link', icon: KeyRound, onSelect: () => sendLink(p, 'reset'), hidden: p.status !== 'ACTIVE' },
     { label: 'Reactivate', icon: RotateCcw, onSelect: () => setConfirm({ kind: 'activate', person: p }), hidden: p.status !== 'DEACTIVATED' },
@@ -64,6 +67,7 @@ export function usePersonActions(scope: 'admin' | 'employee', onDeleted?: () => 
     <>
       {form && <PersonFormDialog open mode={form} onClose={() => setForm(null)} onInvite={showLink} />}
       <LinkDialog link={link} onClose={() => setLink(null)} />
+      {converting && <ConvertDialog person={converting} onClose={() => setConverting(null)} />}
       {c && (
         <ConfirmDialog open onOpenChange={(o) => !o && setConfirm(null)} loading={busy} onConfirm={run}
           danger={c.kind !== 'activate'}

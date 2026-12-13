@@ -21,7 +21,7 @@ const schema = z
     whatsappNumber: phone,
     whatsappOptIn: z.boolean(),
     joiningDate: z.string().min(1, 'Choose a joining date'),
-    employmentType: z.enum(['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERN']),
+    employmentType: z.enum(['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERN', 'CONSULTANT']),
     phone: z.union([z.literal(''), phone]),
     address: z.string().max(500),
     emergencyContact: z.string().max(200),
