@@ -15,8 +15,9 @@ const STREAM_URL = `${import.meta.env.VITE_REALTIME_URL ?? API_BASE}/events`;
 const KEYS: Record<string, string[][]> = {
   tasks: [['tasks'], ['calendar'], ['dashboard'], ['inspect'], ['analytics'], ['search']],
   notifications: [['notifications']],
-  people: [['people'], ['inspect'], ['dashboard'], ['calendar'], ['tasks', 'options']],
+  people: [['people'], ['messages', 'contacts'], ['inspect'], ['dashboard'], ['calendar'], ['tasks', 'options']],
   settings: [['settings']],
+  messages: [['messages']],
 };
 
 function makeRefresher(qc: QueryClient) {

@@ -26,6 +26,7 @@ import { calendarRouter } from './modules/analytics/calendar.routes.js';
 import { searchRouter } from './modules/analytics/search.routes.js';
 import { auditRouter } from './modules/audit/audit.routes.js';
 import { broadcastChanges, eventsRouter } from './services/realtime.js';
+import { messagesRouter } from './modules/messages/messages.routes.js';
 
 export function createApp() {
   const app = express();
@@ -74,6 +75,7 @@ export function createApp() {
   api.use('/calendar', calendarRouter);
   api.use('/search', searchRouter);
   api.use('/audit-logs', auditRouter);
+  api.use('/messages', messagesRouter);
   // Phase 3+: users, tasks, notifications, analytics...
   app.use('/api/v1', api);
 

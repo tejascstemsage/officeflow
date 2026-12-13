@@ -13,7 +13,7 @@ import { authenticate } from '../middleware/auth.js';
  * Connections live in this process. That is fine for a single Render instance; if you ever run several,
  * swap `publish` for Postgres LISTEN/NOTIFY so every instance hears every change.
  */
-export type Topic = 'tasks' | 'notifications' | 'people' | 'settings';
+export type Topic = 'tasks' | 'notifications' | 'people' | 'settings' | 'messages';
 interface Client { res: Response; orgId: string; userId: string }
 
 const clients = new Map<string, Client>();
@@ -55,6 +55,7 @@ const topicFor = (path: string): Topic | null => {
   if (/^\/(users|me)\b/.test(path)) return 'people';
   if (/^\/notifications\b/.test(path)) return 'notifications';
   if (/^\/settings\b/.test(path)) return 'settings';
+  // /messages announces itself, only to the two people in the chat.
   return null;
 };
 

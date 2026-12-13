@@ -112,3 +112,4 @@ Legend: ✅ done & verified · 🟡 partial · ⬜ pending
 - [x] Real-time sync: server-sent events (`GET /api/v1/events`); every change refreshes open screens on web + app within ~1s (polling kept as fallback)
 - [x] Mobile app (Android + iPhone) in `mobile/` via Capacitor: loads the live site, native back button, status bar, share-sheet downloads, external links, offline screen, icon + splash
 - [x] GitHub Actions builds the Android APK (and signed release/AAB when secrets are set)
+- [x] Direct messages (`/messages`, migration 0009): 1:1 chat with anyone in the org, live delivery, unread badges, "Seen", delete own messages; never emailed, no notifications; private to the two people

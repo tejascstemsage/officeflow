@@ -1,5 +1,5 @@
 import {
-  BarChart3, Bell, CalendarDays, ClipboardList, Eye, LayoutDashboard, ListChecks, PlusSquare, ScrollText, Settings, User, Users, History,
+  BarChart3, Bell, MessageSquare, CalendarDays, ClipboardList, Eye, LayoutDashboard, ListChecks, PlusSquare, ScrollText, Settings, User, Users, History,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -17,6 +17,7 @@ export const navByRole: Record<Role, NavItem[]> = {
     { label: 'Team Inspection', to: '/inspection', icon: Eye },
     { label: 'Performance Analytics', to: '/analytics', icon: BarChart3 },
     { label: 'Task Calendar', to: '/calendar', icon: CalendarDays },
+    { label: 'Messages', to: '/messages', icon: MessageSquare },
     { label: 'Notifications', to: '/notifications', icon: Bell },
     { label: 'Audit Logs', to: '/audit-logs', icon: ScrollText },
     { label: 'Settings', to: '/settings', icon: Settings },
@@ -28,6 +29,7 @@ export const navByRole: Record<Role, NavItem[]> = {
     { label: 'Assign Task', to: '/tasks/new', icon: PlusSquare },
     { label: 'Team Performance', to: '/team/performance', icon: BarChart3 },
     { label: 'Task Calendar', to: '/calendar', icon: CalendarDays },
+    { label: 'Messages', to: '/messages', icon: MessageSquare },
     { label: 'Notifications', to: '/notifications', icon: Bell },
     { label: 'My Profile', to: '/profile', icon: User },
     { label: 'Settings', to: '/settings', icon: Settings },
@@ -36,6 +38,7 @@ export const navByRole: Record<Role, NavItem[]> = {
     { label: 'My Dashboard', to: '/', icon: LayoutDashboard },
     { label: 'My Tasks', to: '/my-tasks', icon: ClipboardList },
     { label: 'Task History', to: '/history', icon: History },
+    { label: 'Messages', to: '/messages', icon: MessageSquare },
     { label: 'Notifications', to: '/notifications', icon: Bell },
     { label: 'My Profile', to: '/profile', icon: User },
     { label: 'Settings', to: '/settings', icon: Settings },

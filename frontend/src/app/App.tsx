@@ -12,6 +12,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
 import { GuestOnly, RequireAuth } from '@/features/auth/RequireAuth';
 import { NotificationBell } from '@/features/notifications/NotificationBell';
+import { MessagesButton } from '@/features/messages/MessagesButton';
 import { GlobalSearch } from '@/features/analytics/GlobalSearch';
 import { ErrorBoundary } from './ErrorBoundary';
 import { NotFoundPage, UnauthorizedPage } from './StatusPages';
@@ -34,6 +35,7 @@ const TeamPerformancePage = lazy(() => import('@/features/dashboard/TeamPerforma
 const TeamInspectionPage = lazy(() => import('@/features/inspection/TeamInspectionPage'));
 const InspectEmployeePage = lazy(() => import('@/features/inspection/InspectEmployeePage'));
 const NotificationsPage = lazy(() => import('@/features/notifications/NotificationsPage'));
+const MessagesPage = lazy(() => import('@/features/messages/MessagesPage'));
 const PerformanceAnalyticsPage = lazy(() => import('@/features/analytics/PerformanceAnalyticsPage'));
 const CalendarPage = lazy(() => import('@/features/analytics/CalendarPage'));
 const AuditLogsPage = lazy(() => import('@/features/audit/AuditLogsPage'));
@@ -55,7 +57,7 @@ const persistOptions = {
 /** Download every page's code while the browser is idle, so moving between pages never waits on the network. */
 const preloadPages = () => [
   () => import('@/features/dashboard/DashboardPage'), () => import('@/features/tasks/pages'), () => import('@/features/tasks/TaskDetailPage'),
-  () => import('@/features/tasks/AssignTaskPage'), () => import('@/features/analytics/CalendarPage'), () => import('@/features/notifications/NotificationsPage'),
+  () => import('@/features/tasks/AssignTaskPage'), () => import('@/features/analytics/CalendarPage'), () => import('@/features/notifications/NotificationsPage'), () => import('@/features/messages/MessagesPage'),
   () => import('@/features/people/EmployeesPage'), () => import('@/features/people/MyTeamPage'), () => import('@/features/people/PersonDetailPage'),
   () => import('@/features/analytics/PerformanceAnalyticsPage'), () => import('@/features/inspection/TeamInspectionPage'),
   () => import('@/features/inspection/InspectEmployeePage'), () => import('@/features/dashboard/TeamPerformancePage'),
@@ -73,7 +75,7 @@ const PageFallback = () => (
 function Shell() {
   const { user, logout } = useAuth();
   useRealtime(!!user);
-  return <AppShell role={user!.role} userName={user!.full_name ?? user!.email} orgName={user!.organization_name} bell={<NotificationBell />} search={<GlobalSearch />} onLogout={() => logout().then(() => toast.success('Signed out'))} />;
+  return <AppShell role={user!.role} userName={user!.full_name ?? user!.email} orgName={user!.organization_name} bell={<><MessagesButton /><NotificationBell /></>} search={<GlobalSearch />} onLogout={() => logout().then(() => toast.success('Signed out'))} />;
 }
 
 const ADMIN = ['SUPER_ADMIN'] as const;
@@ -103,6 +105,8 @@ export default function App() {
                       <Route path="profile" element={<ProfilePage />} />
                       <Route path="settings" element={<SettingsPage />} />
                       <Route path="notifications" element={<NotificationsPage />} />
+                      <Route path="messages" element={<MessagesPage />} />
+                      <Route path="messages/:userId" element={<MessagesPage />} />
                       <Route path="tasks/:id" element={<TaskDetailPage />} />
 
                       <Route element={<RequireAuth roles={[...ADMIN]} />}>
