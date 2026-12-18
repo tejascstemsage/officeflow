@@ -13,7 +13,7 @@ import { authenticate } from '../middleware/auth.js';
  * Connections live in this process. That is fine for a single Render instance; if you ever run several,
  * swap `publish` for Postgres LISTEN/NOTIFY so every instance hears every change.
  */
-export type Topic = 'tasks' | 'notifications' | 'people' | 'settings' | 'messages';
+export type Topic = 'tasks' | 'notifications' | 'people' | 'settings' | 'messages' | 'attendance';
 interface Client { res: Response; orgId: string; userId: string }
 
 const clients = new Map<string, Client>();

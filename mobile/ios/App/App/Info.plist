@@ -2,6 +2,14 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>OfficeFlow records where you punch in and checks you stay at the work location while you're punched in. Your lead and admins can see it.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>While you're punched in, OfficeFlow keeps checking your location in the background so your attendance stays accurate. It stops when you punch out.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>OfficeFlow uses the camera when you choose to attach a photo to a task.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

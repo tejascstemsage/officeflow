@@ -116,3 +116,4 @@ Legend: ✅ done & verified · 🟡 partial · ⬜ pending
 - [x] Employment type "Consultant" (migration 0010)
 - [x] Convert interns/consultants to employees (admin; `POST /users/:id/convert`, optional promotion of a team member to Employee; audited)
 - [x] Personal tasks: everyone can assign tasks to themselves (team members only to themselves); never emailed/WhatsApp'd, no self-notifications; reminders/overdue in-app only
+- [x] Attendance (migration 0011): punch in/out with location; range check (default 10 m, admin setting) with GPS-accuracy allowance and 2-reading confirmation; in-app alerts to lead + admins on leaving/returning and when location stops for 10 min; auto punch-out after 16 h; live board, hours report + CSV, day detail with map links; background location in the mobile app (native plugin)

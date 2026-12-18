@@ -9,6 +9,7 @@
 import { withTransaction } from '../../db/pool.js';
 import { logger } from '../../utils/logger.js';
 import { Notifier } from './notifier.js';
+import { runAttendanceChecks } from '../attendance/monitor.js';
 
 const fmt = (d: Date) => d.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
 
@@ -67,11 +68,18 @@ export async function runReminders(): Promise<{ reminders: number; overdue: numb
 }
 
 let timer: NodeJS.Timeout | null = null;
+let attendanceTimer: NodeJS.Timeout | null = null;
 export function startReminderScheduler(intervalMs = 5 * 60_000) {
   const tick = () => runReminders().then((r) => (r.reminders || r.overdue) && logger.info(r, 'Reminders sent')).catch((err) => logger.error({ err }, 'Reminder run failed'));
+  // Attendance needs finer timing: "location not updating" should be noticed within about a minute.
+  const attendance = () => runAttendanceChecks().then((r) => (r.signalLost || r.autoClosed) && logger.info(r, 'Attendance checks')).catch((err) => logger.error({ err }, 'Attendance check failed'));
   timer ??= setInterval(tick, intervalMs);
-  timer.unref();
-  setTimeout(tick, 10_000).unref(); // shortly after boot (e.g. when Render wakes the service)
+  attendanceTimer ??= setInterval(attendance, 60_000);
+  timer.unref(); attendanceTimer.unref();
+  setTimeout(() => { tick(); attendance(); }, 10_000).unref(); // shortly after boot (e.g. when Render wakes the service)
 }
-export const stopReminderScheduler = () => { if (timer) clearInterval(timer); timer = null; };
-
+export const stopReminderScheduler = () => {
+  if (timer) clearInterval(timer);
+  if (attendanceTimer) clearInterval(attendanceTimer);
+  timer = null; attendanceTimer = null;
+};

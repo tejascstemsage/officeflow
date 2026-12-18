@@ -13,7 +13,7 @@ export interface Prefs {
   available: { email: boolean; whatsapp: boolean };
 }
 export interface OrgSettings {
-  name: string; timezone: string; email_enabled: boolean; whatsapp_enabled: boolean; deadline_reminder_hours: number; max_upload_mb: number;
+  name: string; timezone: string; email_enabled: boolean; whatsapp_enabled: boolean; deadline_reminder_hours: number; max_upload_mb: number; attendance_radius_m: number;
   configured: { storage: boolean; email: boolean; whatsapp: boolean };
 }
 
@@ -74,7 +74,7 @@ export function useNotificationMutations() {
       onSuccess: () => qc.invalidateQueries({ queryKey: ['settings', 'notifications'] }),
     }),
     saveOrg: useMutation({
-      mutationFn: (v: Partial<{ name: string; emailEnabled: boolean; whatsappEnabled: boolean; deadlineReminderHours: number; maxUploadMb: number }>) =>
+      mutationFn: (v: Partial<{ name: string; emailEnabled: boolean; whatsappEnabled: boolean; deadlineReminderHours: number; maxUploadMb: number; attendanceRadiusM: number }>) =>
         api('/settings/organization', { method: 'PUT', body: JSON.stringify(v) }),
       onSuccess: () => qc.invalidateQueries({ queryKey: ['settings'] }),
     }),

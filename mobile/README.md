@@ -14,6 +14,7 @@ Extras only the app has:
 - downloads (reports, CSV, files) open the phone's share sheet (Save to Files, Drive, WhatsApp, email)
 - Google Drive and other outside links open in the phone's browser
 - a friendly "You're offline" screen with a retry button
+- **attendance location in the background**: after punching in, location keeps updating with the phone locked. Android shows a small "OfficeFlow attendance" notification while this runs. It stops at punch out.
 
 | | |
 |---|---|
@@ -72,6 +73,7 @@ No Mac? Services like Codemagic or Ionic Appflow build iOS apps in the cloud fro
 | Change | What to do |
 |---|---|
 | Anything in the website | Just push. The app picks it up automatically. |
+| Native plugins (e.g. background location) | Rebuild the app and reinstall it. Older installed apps still work, but track location only while open. |
 | Website address | Edit `APP_URL` in `capacitor.config.ts`, run `npx cap sync`, rebuild. |
 | Icon or splash | Replace the images in `assets/`, run `npm run assets`, rebuild. |
 | App name | `appName` in `capacitor.config.ts`; Android `android/app/src/main/res/values/strings.xml`; iOS: the Display Name in Xcode. |

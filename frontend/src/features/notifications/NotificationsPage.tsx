@@ -47,6 +47,7 @@ function Inbox({ filter }: { filter: 'all' | 'unread' }) {
   const open = (n: Notification) => {
     if (!n.read_at) m.read.mutate(n.id);
     if (n.task_id && n.task_available) navigate(`/tasks/${n.task_id}`);
+    else if (n.type.startsWith('ATTENDANCE_')) navigate('/attendance');
   };
   if (isLoading) return <div className="space-y-2">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-16" />)}</div>;
   return (

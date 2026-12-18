@@ -18,6 +18,7 @@ const KEYS: Record<string, string[][]> = {
   people: [['people'], ['messages', 'contacts'], ['inspect'], ['dashboard'], ['calendar'], ['tasks', 'options']],
   settings: [['settings']],
   messages: [['messages']],
+  attendance: [['attendance']],
 };
 
 function makeRefresher(qc: QueryClient) {

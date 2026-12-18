@@ -10,6 +10,7 @@
     "assets": "capacitor-assets generate --android --ios --iconBackgroundColor '#4f46e5' --iconBackgroundColorDark '#4f46e5' --splashBackgroundColor '#ffffff' --splashBackgroundColorDark '#0b1020'"
   },
   "dependencies": {
+    "@capacitor-community/background-geolocation": "^1.3.2",
     "@capacitor/android": "^7.6.11",
     "@capacitor/app": "^7.1.2",
     "@capacitor/browser": "^7.0.5",

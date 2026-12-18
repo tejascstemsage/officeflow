@@ -22,6 +22,7 @@ export function NotificationBell() {
     if (!n.read_at) m.read.mutate(n.id);
     setOpen(false);
     if (n.task_id && n.task_available) navigate(`/tasks/${n.task_id}`);
+    else if (n.type.startsWith('ATTENDANCE_')) navigate('/attendance');
   };
 
   return (

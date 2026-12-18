@@ -66,7 +66,7 @@ settingsRouter.get(
     const org = req.user!.organizationId;
     await pool.query('insert into organization_settings(organization_id) values ($1) on conflict do nothing', [org]);
     const { rows } = await pool.query(
-      `select o.name, o.logo_url, s.timezone, s.email_enabled, s.whatsapp_enabled, s.deadline_reminder_hours, s.max_upload_mb
+      `select o.name, o.logo_url, s.timezone, s.email_enabled, s.whatsapp_enabled, s.deadline_reminder_hours, s.max_upload_mb, s.attendance_radius_m
          from organizations o join organization_settings s on s.organization_id = o.id where o.id = $1`,
       [org],
     );
@@ -85,10 +85,12 @@ settingsRouter.put(
       whatsappEnabled: z.boolean(),
       deadlineReminderHours: z.coerce.number().int().min(1).max(168),
       maxUploadMb: z.coerce.number().int().min(1).max(50),
+      attendanceRadiusM: z.coerce.number().int().min(10).max(1000),
     }).partial().parse(req.body);
+    await pool.query('insert into organization_settings(organization_id) values ($1) on conflict do nothing', [me.organizationId]);
     const { rows: before } = await pool.query(`select o.name, s.* from organizations o join organization_settings s on s.organization_id = o.id where o.id = $1`, [me.organizationId]);
     if (body.name) await pool.query('update organizations set name = $2 where id = $1', [me.organizationId, body.name]);
-    const map = { emailEnabled: 'email_enabled', whatsappEnabled: 'whatsapp_enabled', deadlineReminderHours: 'deadline_reminder_hours', maxUploadMb: 'max_upload_mb' } as const;
+    const map = { emailEnabled: 'email_enabled', whatsappEnabled: 'whatsapp_enabled', deadlineReminderHours: 'deadline_reminder_hours', maxUploadMb: 'max_upload_mb', attendanceRadiusM: 'attendance_radius_m' } as const;
     const sets: string[] = [];
     const vals: unknown[] = [me.organizationId];
     for (const [k, col] of Object.entries(map)) if (k in body) { vals.push(body[k as keyof typeof body]); sets.push(`${col} = $${vals.length}`); }

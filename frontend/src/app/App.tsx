@@ -13,6 +13,8 @@ import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
 import { GuestOnly, RequireAuth } from '@/features/auth/RequireAuth';
 import { NotificationBell } from '@/features/notifications/NotificationBell';
 import { MessagesButton } from '@/features/messages/MessagesButton';
+import { PunchButton } from '@/features/attendance/PunchButton';
+import { AttendanceProvider } from '@/features/attendance/tracking';
 import { GlobalSearch } from '@/features/analytics/GlobalSearch';
 import { ErrorBoundary } from './ErrorBoundary';
 import { NotFoundPage, UnauthorizedPage } from './StatusPages';
@@ -36,6 +38,7 @@ const TeamInspectionPage = lazy(() => import('@/features/inspection/TeamInspecti
 const InspectEmployeePage = lazy(() => import('@/features/inspection/InspectEmployeePage'));
 const NotificationsPage = lazy(() => import('@/features/notifications/NotificationsPage'));
 const MessagesPage = lazy(() => import('@/features/messages/MessagesPage'));
+const AttendancePage = lazy(() => import('@/features/attendance/AttendancePage'));
 const PerformanceAnalyticsPage = lazy(() => import('@/features/analytics/PerformanceAnalyticsPage'));
 const CalendarPage = lazy(() => import('@/features/analytics/CalendarPage'));
 const AuditLogsPage = lazy(() => import('@/features/audit/AuditLogsPage'));
@@ -57,7 +60,7 @@ const persistOptions = {
 /** Download every page's code while the browser is idle, so moving between pages never waits on the network. */
 const preloadPages = () => [
   () => import('@/features/dashboard/DashboardPage'), () => import('@/features/tasks/pages'), () => import('@/features/tasks/TaskDetailPage'),
-  () => import('@/features/tasks/AssignTaskPage'), () => import('@/features/analytics/CalendarPage'), () => import('@/features/notifications/NotificationsPage'), () => import('@/features/messages/MessagesPage'),
+  () => import('@/features/tasks/AssignTaskPage'), () => import('@/features/analytics/CalendarPage'), () => import('@/features/notifications/NotificationsPage'), () => import('@/features/messages/MessagesPage'), () => import('@/features/attendance/AttendancePage'),
   () => import('@/features/people/EmployeesPage'), () => import('@/features/people/MyTeamPage'), () => import('@/features/people/PersonDetailPage'),
   () => import('@/features/analytics/PerformanceAnalyticsPage'), () => import('@/features/inspection/TeamInspectionPage'),
   () => import('@/features/inspection/InspectEmployeePage'), () => import('@/features/dashboard/TeamPerformancePage'),
@@ -75,7 +78,7 @@ const PageFallback = () => (
 function Shell() {
   const { user, logout } = useAuth();
   useRealtime(!!user);
-  return <AppShell role={user!.role} userName={user!.full_name ?? user!.email} orgName={user!.organization_name} bell={<><MessagesButton /><NotificationBell /></>} search={<GlobalSearch />} onLogout={() => logout().then(() => toast.success('Signed out'))} />;
+  return <AttendanceProvider enabled={!!user}><AppShell role={user!.role} userName={user!.full_name ?? user!.email} orgName={user!.organization_name} bell={<><PunchButton /><MessagesButton /><NotificationBell /></>} search={<GlobalSearch />} onLogout={() => logout().then(() => toast.success('Signed out'))} /></AttendanceProvider>;
 }
 
 const ADMIN = ['SUPER_ADMIN'] as const;
@@ -105,6 +108,7 @@ export default function App() {
                       <Route path="profile" element={<ProfilePage />} />
                       <Route path="settings" element={<SettingsPage />} />
                       <Route path="notifications" element={<NotificationsPage />} />
+                      <Route path="attendance" element={<AttendancePage />} />
                       <Route path="messages" element={<MessagesPage />} />
                       <Route path="messages/:userId" element={<MessagesPage />} />
                       <Route path="tasks/:id" element={<TaskDetailPage />} />

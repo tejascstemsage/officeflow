@@ -53,7 +53,8 @@ export function OrgSettingsCard() {
   const [name, setName] = useState('');
   const [hours, setHours] = useState('24');
   const [mb, setMb] = useState('10');
-  useEffect(() => { if (o) { setName(o.name); setHours(String(o.deadline_reminder_hours)); setMb(String(o.max_upload_mb)); } }, [o]);
+  const [radius, setRadius] = useState('10');
+  useEffect(() => { if (o) { setName(o.name); setHours(String(o.deadline_reminder_hours)); setMb(String(o.max_upload_mb)); setRadius(String(o.attendance_radius_m ?? 10)); } }, [o]);
   const save = (v: Parameters<typeof saveOrg.mutate>[0]) => saveOrg.mutate(v, { onSuccess: () => toast.success('Organization settings saved'), onError: (e) => toast.error(errorMessage(e)) });
   if (isLoading || !o) return <Skeleton className="h-64" />;
   return (
@@ -69,6 +70,10 @@ export function OrgSettingsCard() {
           <div className="space-y-1.5"><Label htmlFor="org-mb">Max attachment size</Label>
             <div className="flex items-center gap-2"><Input id="org-mb" type="number" min={1} max={50} value={mb} onChange={(e) => setMb(e.target.value)} className="w-24" /><span className="text-sm text-muted-foreground">MB</span>
               <Button variant="outline" size="sm" disabled={Number(mb) === o.max_upload_mb || !(Number(mb) >= 1 && Number(mb) <= 50)} onClick={() => save({ maxUploadMb: Number(mb) })}>Save</Button></div></div>
+          <div className="space-y-1.5"><Label htmlFor="org-radius">Attendance range</Label>
+            <div className="flex items-center gap-2"><Input id="org-radius" type="number" min={10} max={1000} value={radius} onChange={(e) => setRadius(e.target.value)} className="w-24" /><span className="text-sm text-muted-foreground">metres</span>
+              <Button variant="outline" size="sm" disabled={Number(radius) === o.attendance_radius_m || !(Number(radius) >= 10 && Number(radius) <= 1000)} onClick={() => save({ attendanceRadiusM: Number(radius) })}>Save</Button></div>
+            <p className="text-xs text-muted-foreground">How far someone can move from where they punched in before their lead and admins are alerted. Applies from the next punch-in.</p></div>
         </div>
         <div className="divide-y border-t">
           <Toggle id="org-email" label="Email notifications" checked={o.email_enabled} onChange={(v) => save({ emailEnabled: v })}
